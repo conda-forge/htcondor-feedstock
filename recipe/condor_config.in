@@ -18,7 +18,7 @@ SYSTEM_CONFIG_FILE = /etc/condor/condor_config
 include ifexist : $(SYSTEM_CONFIG_FILE)
 
 ##  override paths for conda
-CONDA_RELEASE_DIR = /opt/anaconda1anaconda2anaconda3
+CONDA_RELEASE_DIR = @PREFIX@
 BIN               = $(CONDA_RELEASE_DIR)/bin
 LIB               = $(CONDA_RELEASE_DIR)/lib/condor
 INCLUDE           = $(CONDA_RELEASE_DIR)/include/condor
@@ -26,4 +26,4 @@ LIBEXEC           = $(CONDA_RELEASE_DIR)/lib/condor/libexec
 SHARE             = $(CONDA_RELEASE_DIR)/share/condor
 
 ##  enable more local overrides
-LOCAL_CONFIG_DIR = $(LOCAL_CONFIG_DIR) /opt/anaconda1anaconda2anaconda3/etc/condor/config.d
+LOCAL_CONFIG_DIR = $(LOCAL_CONFIG_DIR) @PREFIX@/etc/condor/config.d

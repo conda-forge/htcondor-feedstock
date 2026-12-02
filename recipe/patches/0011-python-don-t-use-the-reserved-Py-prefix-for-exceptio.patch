@@ -1,0 +1,1709 @@
+From 3956f6a11355ec80e9d774cca81ffb75fb829492 Mon Sep 17 00:00:00 2001
+From: Duncan Macleod <macleoddm@cardiff.ac.uk>
+Date: Tue, 1 Dec 2026 13:51:37 +0000
+Subject: [PATCH 11/13] python: don't use the reserved Py prefix for exception
+ globals
+
+Rename the module-level globals holding the custom exception types:
+
+  PyExc_ClassAdException  -> classad2_ClassAdException
+  PyExc_HTCondorException -> htcondor2_HTCondorException
+
+Names beginning with 'Py' are reserved for CPython itself.  Because
+these globals are exported from the extension modules, stable-ABI
+auditing tools such as abi3audit treat them as CPython symbols, and
+report them as outside the limited API, making the abi3 modules appear
+to violate the stable ABI when they don't.
+
+The Python-visible exception names (classad2_impl.ClassAdException and
+htcondor2_impl.HTCondorException) are unchanged.
+---
+ src/python-bindings/classad2/classad.cpp      |  18 +--
+ src/python-bindings/classad2/exprtree.cpp     |   4 +-
+ src/python-bindings/classad2_impl.cpp         |   6 +-
+ src/python-bindings/classad_wrapper.h         |   2 +-
+ src/python-bindings/htcondor.h                |   2 +-
+ src/python-bindings/htcondor2/collector.cpp   |  16 +-
+ src/python-bindings/htcondor2/credd.cpp       |  26 ++--
+ .../htcondor2/job_event_log.cpp               |  14 +-
+ .../htcondor2/loose_functions.cpp             |  26 ++--
+ src/python-bindings/htcondor2/negotiator.cpp  |  20 +--
+ src/python-bindings/htcondor2/placementd.cpp  |  32 ++--
+ .../htcondor2/queue_connection.cpp            |   2 +-
+ .../htcondor2/remote_param.cpp                |  40 ++---
+ src/python-bindings/htcondor2/schedd.cpp      | 146 +++++++++---------
+ src/python-bindings/htcondor2/startd.cpp      |  10 +-
+ src/python-bindings/htcondor2/submit.cpp      |  10 +-
+ src/python-bindings/htcondor2_impl.cpp        |   6 +-
+ 17 files changed, 190 insertions(+), 190 deletions(-)
+
+diff --git a/src/python-bindings/classad2/classad.cpp b/src/python-bindings/classad2/classad.cpp
+index 0d19f67ad0..80f5ae64e8 100644
+--- a/src/python-bindings/classad2/classad.cpp
++++ b/src/python-bindings/classad2/classad.cpp
+@@ -36,7 +36,7 @@ _classad_init_from_string( PyObject *, PyObject * args ) {
+     classad::ClassAd * result = parser.ParseClassAd(from_string);
+     if( result == NULL ) {
+         // This was ClassAdParseError in version 1.
+-        PyErr_SetString( PyExc_ClassAdException, "Unable to parse string into a ClassAd." );
++        PyErr_SetString( classad2_ClassAdException, "Unable to parse string into a ClassAd." );
+         return NULL;
+     }
+ 
+@@ -204,7 +204,7 @@ convert_classad_value_to_python(classad::Value & v) {
+                     if(! (*i)->Evaluate( v )) {
+                         Py_DecRef(list);
+                         // This was ClassAdEvaluationError in version 1.
+-                        PyErr_SetString( PyExc_ClassAdException, "Failed to evaluate convertible expression" );
++                        PyErr_SetString( classad2_ClassAdException, "Failed to evaluate convertible expression" );
+                         return NULL;
+                     }
+ 
+@@ -233,7 +233,7 @@ convert_classad_value_to_python(classad::Value & v) {
+ 
+         default:
+             // This was ClassAdEnumError in version 1.
+-            PyErr_SetString( PyExc_ClassAdException, "Unknown ClassAd value type" );
++            PyErr_SetString( classad2_ClassAdException, "Unknown ClassAd value type" );
+             return NULL;
+     }
+ }
+@@ -263,7 +263,7 @@ _classad_get_item( PyObject *, PyObject * args ) {
+         classad::Value v;
+         if(! expr->Evaluate( v )) {
+             // This was ClassAdEvaluationError in version 1.
+-            PyErr_SetString( PyExc_ClassAdException, "Failed to evaluate convertible expression" );
++            PyErr_SetString( classad2_ClassAdException, "Failed to evaluate convertible expression" );
+             return NULL;
+         }
+ 
+@@ -331,7 +331,7 @@ convert_python_to_classad_exprtree(PyObject * py_v) {
+         PyObject * py_v_int = PyNumber_Long(py_v);
+         if( py_v_int == NULL ) {
+             // This was ClassAdInternalError in version 1.
+-            PyErr_SetString( PyExc_ClassAdException, "Unknown ClassAd value type." );
++            PyErr_SetString( classad2_ClassAdException, "Unknown ClassAd value type." );
+             return NULL;
+         }
+         long lv = PyLong_AsLong(py_v_int);
+@@ -343,7 +343,7 @@ convert_python_to_classad_exprtree(PyObject * py_v) {
+             return classad::Literal::MakeUndefined();
+         } else {
+             // This was ClassAdInternalError in version 1.
+-            PyErr_SetString( PyExc_ClassAdException, "Unknown ClassAd value type." );
++            PyErr_SetString( classad2_ClassAdException, "Unknown ClassAd value type." );
+             return NULL;
+         }
+     }
+@@ -468,7 +468,7 @@ convert_python_to_classad_exprtree(PyObject * py_v) {
+     }
+ 
+     // This was ClassAdValueError in version 1.
+-    PyErr_SetString( PyExc_ClassAdException, "Unable to convert Python object to a ClassAd expression." );
++    PyErr_SetString( classad2_ClassAdException, "Unable to convert Python object to a ClassAd expression." );
+     return NULL;
+ }
+ 
+@@ -493,7 +493,7 @@ _classad_set_item( PyObject *, PyObject * args ) {
+         return NULL;
+     }
+     if(! classAd->Insert(key, v)) {
+-        PyErr_SetString(PyExc_ClassAdException, "Insert(key, v) failed");
++        PyErr_SetString(classad2_ClassAdException, "Insert(key, v) failed");
+         return NULL;
+     }
+ 
+@@ -670,7 +670,7 @@ _classad_parse_next_fd( PyObject *, PyObject * args ) {
+     // We _must_ use unbuffered reads; otherwise the underyling FD's
+     // position will be wrong when it returns to Python.
+     if(setvbuf( file, NULL, _IONBF, 0 ) != 0) {
+-        PyErr_SetString(PyExc_ClassAdException, "setvbuf() failed");
++        PyErr_SetString(classad2_ClassAdException, "setvbuf() failed");
+ 		fclose(file);
+         return NULL;
+     }
+diff --git a/src/python-bindings/classad2/exprtree.cpp b/src/python-bindings/classad2/exprtree.cpp
+index 094db2e510..364c9ae34c 100644
+--- a/src/python-bindings/classad2/exprtree.cpp
++++ b/src/python-bindings/classad2/exprtree.cpp
+@@ -104,7 +104,7 @@ _exprtree_eval( PyObject *, PyObject * args ) {
+     classad::Value v;
+     if(! evaluate( e, s, t, v )) {
+         // In version 1, this was ClassAdEvaluationError.
+-        PyErr_SetString(PyExc_ClassAdException, "failed to evaluate expression");
++        PyErr_SetString(classad2_ClassAdException, "failed to evaluate expression");
+         return NULL;
+     }
+ 
+@@ -147,7 +147,7 @@ _exprtree_simplify( PyObject *, PyObject * args ) {
+     v.SetUndefinedValue();
+     if(! evaluate( e, s, t, v )) {
+         // In version 1, this was ClassAdEvaluationError.
+-        PyErr_SetString(PyExc_ClassAdException, "failed to evaluate expression");
++        PyErr_SetString(classad2_ClassAdException, "failed to evaluate expression");
+         return NULL;
+     }
+ 
+diff --git a/src/python-bindings/classad2_impl.cpp b/src/python-bindings/classad2_impl.cpp
+index 45db470c74..c824dafcf6 100644
+--- a/src/python-bindings/classad2_impl.cpp
++++ b/src/python-bindings/classad2_impl.cpp
+@@ -5,7 +5,7 @@
+ #include "common2/py_handle.cpp"
+ 
+ // clasas.ClassAdException
+-PyObject * PyExc_ClassAdException = NULL;
++PyObject * classad2_ClassAdException = NULL;
+ 
+ // classad.*
+ #include "classad/classad.h"
+@@ -75,12 +75,12 @@ PyInit_classad2_impl(void) {
+ 	PyModule_AddObject(the_module, "_handle", pt_handle_object);
+ 
+     // Create the new exception type(s).
+-    PyExc_ClassAdException = PyErr_NewExceptionWithDoc(
++    classad2_ClassAdException = PyErr_NewExceptionWithDoc(
+         "classad2_impl.ClassAdException",
+         "... the doc string ...",
+         NULL, NULL
+     );
+-    PyModule_AddObject(the_module, "ClassAdException", PyExc_ClassAdException);
++    PyModule_AddObject(the_module, "ClassAdException", classad2_ClassAdException);
+ 
+ 	return the_module;
+ }
+diff --git a/src/python-bindings/classad_wrapper.h b/src/python-bindings/classad_wrapper.h
+index 64d07a09b0..267995b2b2 100644
+--- a/src/python-bindings/classad_wrapper.h
++++ b/src/python-bindings/classad_wrapper.h
+@@ -56,7 +56,7 @@ typedef boost::transform_iterator<AttrPair, classad::AttrList::iterator> AttrIte
+ // Look to see if a given function accepts a variable named "state".
+ bool checkAcceptsState(boost::python::object pyFunc);
+ 
+-extern PyObject * PyExc_ClassAdException;
++extern PyObject * classad2_ClassAdException;
+ 
+ extern PyObject * PyExc_ClassAdEnumError;
+ extern PyObject * PyExc_ClassAdEvaluationError;
+diff --git a/src/python-bindings/htcondor.h b/src/python-bindings/htcondor.h
+index 0b07f588b2..9a55cd9b05 100644
+--- a/src/python-bindings/htcondor.h
++++ b/src/python-bindings/htcondor.h
+@@ -1,7 +1,7 @@
+ #ifndef   _PYTHON_BINDINGS_HTCONDOR_H
+ #define   _PYTHON_BINDINGS_HTCONDOR_H
+ 
+-extern PyObject * PyExc_HTCondorException;
++extern PyObject * htcondor2_HTCondorException;
+ 
+ extern PyObject * PyExc_HTCondorEnumError;
+ extern PyObject * PyExc_HTCondorInternalError;
+diff --git a/src/python-bindings/htcondor2/collector.cpp b/src/python-bindings/htcondor2/collector.cpp
+index 3b59ea07f8..2917ecce8e 100644
+--- a/src/python-bindings/htcondor2/collector.cpp
++++ b/src/python-bindings/htcondor2/collector.cpp
+@@ -126,17 +126,17 @@ _collector_query( PyObject *, PyObject * args ) {
+ 		switch (result) {
+ 			case Q_COMMUNICATION_ERROR:
+ 				// This was HTCondorIOError in version 1.
+-				PyErr_SetString( PyExc_HTCondorException, "Failed communication with collector." );
++				PyErr_SetString( htcondor2_HTCondorException, "Failed communication with collector." );
+ 				return NULL;
+ 
+ 			case Q_INVALID_QUERY:
+ 				// This was HTCondorIOError in version 1.
+-				PyErr_SetString( PyExc_HTCondorException, "Invalid query." );
++				PyErr_SetString( htcondor2_HTCondorException, "Invalid query." );
+ 				return NULL;
+ 
+ 			case Q_NO_COLLECTOR_HOST:
+ 				// This was HTCondorLocateError in version 1.
+-				PyErr_SetString( PyExc_HTCondorException, "Unable to determine collector host." );
++				PyErr_SetString( htcondor2_HTCondorException, "Unable to determine collector host." );
+ 				return NULL;
+ 
+ 			// In version 1, we believed these errors were impossible.
+@@ -146,7 +146,7 @@ _collector_query( PyObject *, PyObject * args ) {
+ 
+ 			default:
+ 				// This was HTCondorInternalError in version 1.
+-				PyErr_SetString( PyExc_HTCondorException, "Unknown error from collector query." );
++				PyErr_SetString( htcondor2_HTCondorException, "Unknown error from collector query." );
+ 				return NULL;
+ 		}
+ 	}
+@@ -169,7 +169,7 @@ _collector_locate_local( PyObject *, PyObject * args ) {
+ 	if( local.locate() ) {
+ 		ClassAd * locateOnlyAd = local.locationAd();
+ 		if( locateOnlyAd == NULL ) {
+-			PyErr_SetString( PyExc_HTCondorException, "Found local daemon but failed to acquire its ad." );
++			PyErr_SetString( htcondor2_HTCondorException, "Found local daemon but failed to acquire its ad." );
+ 			return NULL;
+ 		}
+ 
+@@ -178,7 +178,7 @@ _collector_locate_local( PyObject *, PyObject * args ) {
+ 		return pyClassAd;
+ 	} else {
+ 		// This was HTCondorLocateError in version 1.
+-		PyErr_SetString( PyExc_HTCondorException, "Unable to locate local daemon." );
++		PyErr_SetString( htcondor2_HTCondorException, "Unable to locate local daemon." );
+ 		return NULL;
+ 	}
+ }
+@@ -225,7 +225,7 @@ _collector_advertise( PyObject *, PyObject * args ) {
+     for( auto & collector : collectorList->getList() ) {
+ 		if(! collector->locate()) {
+ 			// This was HTCondorLocateError in version 1.
+-			PyErr_SetString( PyExc_HTCondorException, "Unable to locate collector." );
++			PyErr_SetString( htcondor2_HTCondorException, "Unable to locate collector." );
+ 			return NULL;
+ 		}
+ 
+@@ -268,7 +268,7 @@ _collector_advertise( PyObject *, PyObject * args ) {
+ 
+ 			if( result != 2 ) {
+ 				// This was HTCondorIOError in version 1.
+-				PyErr_SetString( PyExc_HTCondorException, "Failed to advertise to collector." );
++				PyErr_SetString( htcondor2_HTCondorException, "Failed to advertise to collector." );
+ 				return NULL;
+ 			}
+ 		}
+diff --git a/src/python-bindings/htcondor2/credd.cpp b/src/python-bindings/htcondor2/credd.cpp
+index 9433024083..1502d76c28 100644
+--- a/src/python-bindings/htcondor2/credd.cpp
++++ b/src/python-bindings/htcondor2/credd.cpp
+@@ -132,7 +132,7 @@ _credd_do_store_cred(PyObject *, PyObject * args) {
+     const char * errString = NULL;
+     if( _store_cred_failed(result, mode, & errString) ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, errString );
++        PyErr_SetString( htcondor2_HTCondorException, errString );
+         return NULL;
+     }
+ 
+@@ -214,7 +214,7 @@ _credd_run_credential_producer(PyObject *, PyObject * args) {
+     MyPopenTimer child;
+     if( child.start_program( producerArgs, NO_STDERR, NULL, KEEP_PRIVS ) < 0 ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "could not run credential producer" );
++        PyErr_SetString( htcondor2_HTCondorException, "could not run credential producer" );
+         return NULL;
+     }
+ 
+@@ -225,20 +225,20 @@ _credd_run_credential_producer(PyObject *, PyObject * args) {
+ 
+     if(! exited) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "credential producer did not exit" );
++        PyErr_SetString( htcondor2_HTCondorException, "credential producer did not exit" );
+         return NULL;
+     }
+ 
+     if( exit_status != 0 ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "credential producer non-zero exit code" );
++        PyErr_SetString( htcondor2_HTCondorException, "credential producer non-zero exit code" );
+         return NULL;
+     }
+ 
+     char * credential = child.output().Detach();
+     if( credential == NULL || child.output_size() == 0 ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "credential producer did not produce a credential" );
++        PyErr_SetString( htcondor2_HTCondorException, "credential producer did not produce a credential" );
+         return NULL;
+     }
+ 
+@@ -273,14 +273,14 @@ _credd_get_oauth2_credential(PyObject *, PyObject * args) {
+     ReliSock sock;
+     sock.timeout(20);
+     if(! sock.connect(addr)) {
+-        PyErr_SetString( PyExc_HTCondorException, "failed to connect to credd" );
++        PyErr_SetString( htcondor2_HTCondorException, "failed to connect to credd" );
+         return NULL;
+     }
+ 
+     Daemon * d = NULL;
+     d = new Daemon(DT_CREDD, addr);
+     if(! d->startCommand( CREDD_GET_TOKEN, (Sock *) & sock )) {
+-        PyErr_SetString( PyExc_HTCondorException, "failed to start command" );
++        PyErr_SetString( htcondor2_HTCondorException, "failed to start command" );
+         return NULL;
+     }
+     sock.set_crypto_mode(true);
+@@ -292,13 +292,13 @@ _credd_get_oauth2_credential(PyObject *, PyObject * args) {
+     if(! putClassAd(& sock, requestAd)) {
+         delete d;
+ 
+-        PyErr_SetString( PyExc_HTCondorException, "failed to put request ad" );
++        PyErr_SetString( htcondor2_HTCondorException, "failed to put request ad" );
+         return NULL;
+     }
+     if(! sock.end_of_message()) {
+         delete d;
+ 
+-        PyErr_SetString( PyExc_HTCondorException, "failed to end request message" );
++        PyErr_SetString( htcondor2_HTCondorException, "failed to end request message" );
+         return NULL;
+     }
+ 
+@@ -308,26 +308,26 @@ _credd_get_oauth2_credential(PyObject *, PyObject * args) {
+     if(! getClassAd(& sock, replyAd)) {
+         delete d;
+ 
+-        PyErr_SetString( PyExc_HTCondorException, "failed to get reply ad" );
++        PyErr_SetString( htcondor2_HTCondorException, "failed to get reply ad" );
+         return NULL;
+     }
+     if(! sock.end_of_message()) {
+         delete d;
+ 
+-        PyErr_SetString( PyExc_HTCondorException, "failed to end reply message" );
++        PyErr_SetString( htcondor2_HTCondorException, "failed to end reply message" );
+         return NULL;
+     }
+     delete d;
+ 
+     std::string the_error;
+     if( replyAd.LookupString( ATTR_ERROR_STRING, the_error ) ) {
+-        PyErr_SetString( PyExc_HTCondorException, the_error.c_str() );
++        PyErr_SetString( htcondor2_HTCondorException, the_error.c_str() );
+         return NULL;
+     }
+ 
+     std::string the_token;
+     if(! replyAd.LookupString( ATTR_SEC_TOKEN, the_token )) {
+-        PyErr_SetString( PyExc_HTCondorException, "invalid reply ClassAd" );
++        PyErr_SetString( htcondor2_HTCondorException, "invalid reply ClassAd" );
+         return NULL;
+     }
+ 
+diff --git a/src/python-bindings/htcondor2/job_event_log.cpp b/src/python-bindings/htcondor2/job_event_log.cpp
+index 36ca8708e9..e57a948a3e 100644
+--- a/src/python-bindings/htcondor2/job_event_log.cpp
++++ b/src/python-bindings/htcondor2/job_event_log.cpp
+@@ -37,7 +37,7 @@ _job_event_log_init( PyObject *, PyObject * args ) {
+         delete wful;
+ 
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, message.c_str() );
++        PyErr_SetString( htcondor2_HTCondorException, message.c_str() );
+         return NULL;
+     }
+     handle->f = [](void *& v) { dprintf( D_PERF_TRACE, "[WaitForUserLog]\n" ); delete (WaitForUserLog *)v; v = NULL; };
+@@ -131,7 +131,7 @@ _job_event_log_next( PyObject *, PyObject * args ) {
+ 
+             if(! event->formatEvent( event_text, fo )) {
+                 delete event;
+-                PyErr_SetString( PyExc_HTCondorException, "Failed to convert event to string" );
++                PyErr_SetString( htcondor2_HTCondorException, "Failed to convert event to string" );
+                 return NULL;
+             }
+ 
+@@ -141,7 +141,7 @@ _job_event_log_next( PyObject *, PyObject * args ) {
+             if( eventAd == NULL ) {
+                 delete event;
+                 // This was HTCondorInternalError in version 1.
+-                PyErr_SetString( PyExc_HTCondorException, "Failed to convert event to ClassAd" );
++                PyErr_SetString( htcondor2_HTCondorException, "Failed to convert event to ClassAd" );
+                 return NULL;
+             }
+ 
+@@ -161,22 +161,22 @@ _job_event_log_next( PyObject *, PyObject * args ) {
+ 
+         case ULOG_RD_ERROR:
+             // This was HTCondorIOError in version 1.
+-            PyErr_SetString( PyExc_HTCondorException, "ULOG_RD_ERROR" );
++            PyErr_SetString( htcondor2_HTCondorException, "ULOG_RD_ERROR" );
+             return NULL;
+ 
+         case ULOG_MISSED_EVENT:
+             // This was HTCondorIOError in version 1.
+-            PyErr_SetString( PyExc_HTCondorException, "ULOG_MISSED_EVENT" );
++            PyErr_SetString( htcondor2_HTCondorException, "ULOG_MISSED_EVENT" );
+             return NULL;
+ 
+         case ULOG_UNK_ERROR:
+             // This was HTCondorIOError in version 1.
+-            PyErr_SetString( PyExc_HTCondorException, "ULOG_UNK_ERROR" );
++            PyErr_SetString( htcondor2_HTCondorException, "ULOG_UNK_ERROR" );
+             return NULL;
+ 
+         default:
+             // This was HTCondorInternalError in version 1.
+-            PyErr_SetString( PyExc_HTCondorException, "WaitForUserLog::readEvent() returned an unknown outcome." );
++            PyErr_SetString( htcondor2_HTCondorException, "WaitForUserLog::readEvent() returned an unknown outcome." );
+             return NULL;
+     }
+ }
+diff --git a/src/python-bindings/htcondor2/loose_functions.cpp b/src/python-bindings/htcondor2/loose_functions.cpp
+index 7559484979..e2d41d5306 100644
+--- a/src/python-bindings/htcondor2/loose_functions.cpp
++++ b/src/python-bindings/htcondor2/loose_functions.cpp
+@@ -144,7 +144,7 @@ _load_a_config_usermap_file( PyObject *, PyObject * args ) {
+ 	int rval = add_user_map(name, mapfile_path, nullptr);
+ 	if (rval != 0) {
+ 		std::string msg("Failed to load userMap file: "); msg += mapfile_path;
+-		PyErr_SetString(PyExc_HTCondorException, msg.c_str());
++		PyErr_SetString(htcondor2_HTCondorException, msg.c_str());
+ 		return NULL;
+ 	}
+ 
+@@ -245,7 +245,7 @@ _send_command( PyObject *, PyObject * args ) {
+ 	}
+ 	if(! result) {
+ 		// This was HTCondorLocateError in version 1.
+-		PyErr_SetString( PyExc_HTCondorException, "Unable to locate daemon." );
++		PyErr_SetString( htcondor2_HTCondorException, "Unable to locate daemon." );
+ 		return NULL;
+ 	}
+ 
+@@ -256,7 +256,7 @@ _send_command( PyObject *, PyObject * args ) {
+ 	}
+ 	if(! result) {
+ 		// This was HTCondorIOError in version 1.
+-		PyErr_SetString( PyExc_HTCondorException, "Unable to connect to the remote daemon." );
++		PyErr_SetString( htcondor2_HTCondorException, "Unable to connect to the remote daemon." );
+ 		return NULL;
+ 	}
+ 
+@@ -265,7 +265,7 @@ _send_command( PyObject *, PyObject * args ) {
+ 	}
+ 	if(! result) {
+ 		// This was HTCondorIOError in version 1.
+-		PyErr_SetString( PyExc_HTCondorException, "Failed to start command." );
++		PyErr_SetString( htcondor2_HTCondorException, "Failed to start command." );
+ 		return NULL;
+ 	}
+ 
+@@ -273,7 +273,7 @@ _send_command( PyObject *, PyObject * args ) {
+ 		std::string api_failure(target);
+ 		if(! sock.code(api_failure)) {
+ 			// This was HTCondorIOError in version 1.
+-			PyErr_SetString( PyExc_HTCondorException, "Failed to send target." );
++			PyErr_SetString( htcondor2_HTCondorException, "Failed to send target." );
+ 			return NULL;
+ 		}
+ 	}
+@@ -281,7 +281,7 @@ _send_command( PyObject *, PyObject * args ) {
+ 	// Version 1 only sent the end-of-message if the command had a payload.
+ 	if(! sock.end_of_message()) {
+ 		// This was HTCondorIOError in version 1.
+-		PyErr_SetString( PyExc_HTCondorException, "Failed to send end-of-message." );
++		PyErr_SetString( htcondor2_HTCondorException, "Failed to send end-of-message." );
+ 		return NULL;
+ 	}
+ 
+@@ -325,7 +325,7 @@ _ping( PyObject *, PyObject * args ) {
+ 	}
+ 	if (command == -1) {
+ 		// This was HTCondorEnumError in version 1.
+-		PyErr_SetString(PyExc_HTCondorException, "Unable to determine DaemonCore command value.");
++		PyErr_SetString(htcondor2_HTCondorException, "Unable to determine DaemonCore command value.");
+ 		return nullptr;
+ 	}
+ 
+@@ -333,13 +333,13 @@ _ping( PyObject *, PyObject * args ) {
+ 	CondorError errorStack;
+ 	if (!sock.connect(d.addr(), 0, false, &errorStack)) {
+ 		// This was HTCondorIOError in version 1.
+-		PyErr_SetString(PyExc_HTCondorException, "Unable to connect to the remote daemon.");
++		PyErr_SetString(htcondor2_HTCondorException, "Unable to connect to the remote daemon.");
+ 		return nullptr;
+ 	}
+ 
+ 	if (!d.startSubCommand(DC_SEC_QUERY, command, &sock, 0, nullptr)) {
+ 		// This was HTCondorIOError in version 1.
+-		PyErr_SetString(PyExc_HTCondorException, "Failed to start command.");
++		PyErr_SetString(htcondor2_HTCondorException, "Failed to start command.");
+ 		return NULL;
+ 	}
+ 
+@@ -347,7 +347,7 @@ _ping( PyObject *, PyObject * args ) {
+ 	ClassAd reply_ad;
+ 	if(!getClassAd(&sock, reply_ad) || !sock.end_of_message()) {
+ 		// This was HTCondorIOError in version 1.
+-		PyErr_SetString(PyExc_HTCondorException, "Failed to send end-of-message.");
++		PyErr_SetString(htcondor2_HTCondorException, "Failed to send end-of-message.");
+ 		return NULL;
+ 	}
+ 
+@@ -355,7 +355,7 @@ _ping( PyObject *, PyObject * args ) {
+ 	sock.getPolicyAd(reply_ad);
+ 	auto itr = SecMan::session_cache.find(sock.getSessionID());
+ 	if (itr == SecMan::session_cache.end()) {
+-		PyErr_SetString(PyExc_HTCondorException, "Failed to find session.");
++		PyErr_SetString(htcondor2_HTCondorException, "Failed to find session.");
+ 		return nullptr;
+ 	}
+ 	reply_ad.Update(*(itr->second.policy()));
+@@ -386,7 +386,7 @@ _send_alive( PyObject *, PyObject * args ) {
+ 	daemon->sendBlockingMsg(message);
+ 	if( message->deliveryStatus() != DCMsg::DELIVERY_SUCCEEDED) {
+ 		// This was HTCondorIOError in version 1.
+-		PyErr_SetString( PyExc_HTCondorException, "Failed to deliver keepalive message." );
++		PyErr_SetString( htcondor2_HTCondorException, "Failed to deliver keepalive message." );
+ 		return NULL;
+ 	}
+ 
+@@ -417,7 +417,7 @@ _set_ready_state( PyObject *, PyObject * args ) {
+     d->sendBlockingMsg(m.get());
+ 
+     if( m->deliveryStatus() != DCMsg::DELIVERY_SUCCEEDED ) {
+-        PyErr_SetString( PyExc_HTCondorException, "Failed to deliver ready message." );
++        PyErr_SetString( htcondor2_HTCondorException, "Failed to deliver ready message." );
+         return NULL;
+     }
+ 
+diff --git a/src/python-bindings/htcondor2/negotiator.cpp b/src/python-bindings/htcondor2/negotiator.cpp
+index ddd17cbb3b..a6f6e12345 100644
+--- a/src/python-bindings/htcondor2/negotiator.cpp
++++ b/src/python-bindings/htcondor2/negotiator.cpp
+@@ -23,7 +23,7 @@ _negotiator_command(PyObject *, PyObject * args) {
+     Sock * s = start_negotiator_command(command, addr);
+     if( s == NULL ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Unable to connect to the negotiator" );
++        PyErr_SetString( htcondor2_HTCondorException, "Unable to connect to the negotiator" );
+         return NULL;
+     }
+ 
+@@ -35,7 +35,7 @@ _negotiator_command(PyObject *, PyObject * args) {
+ 
+     if( rv ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Failed to send command to negotiator" );
++        PyErr_SetString( htcondor2_HTCondorException, "Failed to send command to negotiator" );
+         return NULL;
+     }
+ 
+@@ -57,7 +57,7 @@ _negotiator_command_return(PyObject *, PyObject * args) {
+     Sock * s = start_negotiator_command(command, addr);
+     if( s == NULL ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Unable to connect to the negotiator" );
++        PyErr_SetString( htcondor2_HTCondorException, "Unable to connect to the negotiator" );
+         return NULL;
+     }
+ 
+@@ -73,7 +73,7 @@ _negotiator_command_return(PyObject *, PyObject * args) {
+ 
+     if( rv ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Failed to send command to negotiator" );
++        PyErr_SetString( htcondor2_HTCondorException, "Failed to send command to negotiator" );
+         return NULL;
+     }
+ 
+@@ -96,7 +96,7 @@ _negotiator_command_user(PyObject *, PyObject * args) {
+     Sock * s = start_negotiator_command(command, addr);
+     if( s == NULL ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Unable to connect to the negotiator" );
++        PyErr_SetString( htcondor2_HTCondorException, "Unable to connect to the negotiator" );
+         return NULL;
+     }
+ 
+@@ -108,7 +108,7 @@ _negotiator_command_user(PyObject *, PyObject * args) {
+ 
+     if( rv ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Failed to send command to negotiator" );
++        PyErr_SetString( htcondor2_HTCondorException, "Failed to send command to negotiator" );
+         return NULL;
+     }
+ 
+@@ -131,7 +131,7 @@ _negotiator_command_user_return(PyObject *, PyObject * args) {
+     Sock * s = start_negotiator_command(command, addr);
+     if( s == NULL ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Unable to connect to the negotiator" );
++        PyErr_SetString( htcondor2_HTCondorException, "Unable to connect to the negotiator" );
+         return NULL;
+     }
+ 
+@@ -147,7 +147,7 @@ _negotiator_command_user_return(PyObject *, PyObject * args) {
+ 
+     if( rv ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Failed to send command to negotiator" );
++        PyErr_SetString( htcondor2_HTCondorException, "Failed to send command to negotiator" );
+         return NULL;
+     }
+ 
+@@ -178,7 +178,7 @@ _negotiator_command_user_value(PyObject *, PyObject * args) {
+     Sock * s = start_negotiator_command(command, addr);
+     if( s == NULL ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Unable to connect to the negotiator" );
++        PyErr_SetString( htcondor2_HTCondorException, "Unable to connect to the negotiator" );
+         return NULL;
+     }
+ 
+@@ -196,7 +196,7 @@ _negotiator_command_user_value(PyObject *, PyObject * args) {
+ 
+     if( rv ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Failed to send command to negotiator" );
++        PyErr_SetString( htcondor2_HTCondorException, "Failed to send command to negotiator" );
+         return NULL;
+     }
+ 
+diff --git a/src/python-bindings/htcondor2/placementd.cpp b/src/python-bindings/htcondor2/placementd.cpp
+index 065ccfd707..f2f4bc4af4 100644
+--- a/src/python-bindings/htcondor2/placementd.cpp
++++ b/src/python-bindings/htcondor2/placementd.cpp
+@@ -16,7 +16,7 @@ _placement_user_login(PyObject *, PyObject * args) {
+ 
+ 	Sock* sock = nullptr;
+ 	if (!(sock = placementd.startCommand(PLACEMENT_USER_LOGIN, Stream::reli_sock, 0))) {
+-		PyErr_SetString( PyExc_HTCondorException, "Failed to contact PlacementD");
++		PyErr_SetString( htcondor2_HTCondorException, "Failed to contact PlacementD");
+ 		delete sock;
+ 		return nullptr;
+ 	}
+@@ -32,14 +32,14 @@ _placement_user_login(PyObject *, PyObject * args) {
+ 	}
+ 
+ 	if ( !putClassAd(sock, cmd_ad) || !sock->end_of_message()) {
+-		PyErr_SetString( PyExc_HTCondorException, "Failed to send request to PlacementD");
++		PyErr_SetString( htcondor2_HTCondorException, "Failed to send request to PlacementD");
+ 		delete sock;
+ 		return nullptr;
+ 	}
+ 
+ 	ClassAd result_ad;
+ 	if ( !getClassAd(sock, result_ad) || ! sock->end_of_message()) {
+-		PyErr_SetString( PyExc_HTCondorException, "Failed to receive reply from PlacementD");
++		PyErr_SetString( htcondor2_HTCondorException, "Failed to receive reply from PlacementD");
+ 		delete sock;
+ 		return nullptr;
+ 	}
+@@ -50,7 +50,7 @@ _placement_user_login(PyObject *, PyObject * args) {
+ 		result_ad.LookupInteger(ATTR_ERROR_CODE, error_code);
+ 		std::string msg;
+ 		formatstr(msg, "PlacementD returned error %d, %s\n", error_code, error_string.c_str());
+-		PyErr_SetString( PyExc_HTCondorException, msg.c_str());
++		PyErr_SetString( htcondor2_HTCondorException, msg.c_str());
+ 		delete sock;
+ 		return nullptr;
+ 	}
+@@ -76,7 +76,7 @@ _placement_query_users(PyObject *, PyObject * args) {
+ 
+ 	Sock* sock = nullptr;
+ 	if (!(sock = placementd.startCommand(PLACEMENT_QUERY_USERS, Stream::reli_sock, 0))) {
+-		PyErr_SetString( PyExc_HTCondorException, "Failed to contact PlacementD");
++		PyErr_SetString( htcondor2_HTCondorException, "Failed to contact PlacementD");
+ 		return nullptr;
+ 	}
+ 
+@@ -86,7 +86,7 @@ _placement_query_users(PyObject *, PyObject * args) {
+ 	}
+ 
+ 	if ( !putClassAd(sock, cmd_ad) || !sock->end_of_message()) {
+-		PyErr_SetString( PyExc_HTCondorException, "Failed to send request to PlacementD");
++		PyErr_SetString( htcondor2_HTCondorException, "Failed to send request to PlacementD");
+ 		delete sock;
+ 		return nullptr;
+ 	}
+@@ -101,7 +101,7 @@ _placement_query_users(PyObject *, PyObject * args) {
+ 	do {
+ 		result_ad.Clear();
+ 		if ( !getClassAd(sock, result_ad)) {
+-			PyErr_SetString( PyExc_HTCondorException, "Failed to receive reply from PlacementD\n");
++			PyErr_SetString( htcondor2_HTCondorException, "Failed to receive reply from PlacementD\n");
+ 			delete sock;
+ 			return nullptr;
+ 		}
+@@ -114,7 +114,7 @@ _placement_query_users(PyObject *, PyObject * args) {
+ 				result_ad.LookupInteger(ATTR_ERROR_CODE, error_code);
+ 				std::string msg;
+ 				formatstr(msg, "PlacementD returned error %d, %s\n", error_code, error_string.c_str());
+-				PyErr_SetString( PyExc_HTCondorException, msg.c_str());
++				PyErr_SetString( htcondor2_HTCondorException, msg.c_str());
+ 				delete sock;
+ 				return nullptr;
+ 			}
+@@ -154,7 +154,7 @@ _placement_query_tokens(PyObject *, PyObject * args) {
+ 
+ 	Sock* sock = nullptr;
+ 	if (!(sock = placementd.startCommand(PLACEMENT_QUERY_TOKENS, Stream::reli_sock, 0))) {
+-		PyErr_SetString( PyExc_HTCondorException, "Failed to contact PlacementD");
++		PyErr_SetString( htcondor2_HTCondorException, "Failed to contact PlacementD");
+ 		return nullptr;
+ 	}
+ 
+@@ -168,7 +168,7 @@ _placement_query_tokens(PyObject *, PyObject * args) {
+ 	cmd_ad.Assign("ValidOnly", (bool)valid_only);
+ 
+ 	if ( !putClassAd(sock, cmd_ad) || !sock->end_of_message()) {
+-		PyErr_SetString( PyExc_HTCondorException, "Failed to send request to PlacementD");
++		PyErr_SetString( htcondor2_HTCondorException, "Failed to send request to PlacementD");
+ 		delete sock;
+ 		return nullptr;
+ 	}
+@@ -183,7 +183,7 @@ _placement_query_tokens(PyObject *, PyObject * args) {
+ 	do {
+ 		result_ad.Clear();
+ 		if ( !getClassAd(sock, result_ad)) {
+-			PyErr_SetString( PyExc_HTCondorException, "Failed to receive reply from PlacementD\n");
++			PyErr_SetString( htcondor2_HTCondorException, "Failed to receive reply from PlacementD\n");
+ 			delete sock;
+ 			return nullptr;
+ 		}
+@@ -196,7 +196,7 @@ _placement_query_tokens(PyObject *, PyObject * args) {
+ 				result_ad.LookupInteger(ATTR_ERROR_CODE, error_code);
+ 				std::string msg;
+ 				formatstr(msg, "PlacementD returned error %d, %s\n", error_code, error_string.c_str());
+-				PyErr_SetString( PyExc_HTCondorException, msg.c_str());
++				PyErr_SetString( htcondor2_HTCondorException, msg.c_str());
+ 				delete sock;
+ 				return nullptr;
+ 			}
+@@ -234,7 +234,7 @@ _placement_query_authorizations(PyObject *, PyObject * args) {
+ 
+ 	Sock* sock = nullptr;
+ 	if (!(sock = placementd.startCommand(PLACEMENT_QUERY_AUTHORIZATIONS, Stream::reli_sock, 0))) {
+-		PyErr_SetString( PyExc_HTCondorException, "Failed to contact PlacementD");
++		PyErr_SetString( htcondor2_HTCondorException, "Failed to contact PlacementD");
+ 		return nullptr;
+ 	}
+ 
+@@ -244,7 +244,7 @@ _placement_query_authorizations(PyObject *, PyObject * args) {
+ 	}
+ 
+ 	if ( !putClassAd(sock, cmd_ad) || !sock->end_of_message()) {
+-		PyErr_SetString( PyExc_HTCondorException, "Failed to send request to PlacementD");
++		PyErr_SetString( htcondor2_HTCondorException, "Failed to send request to PlacementD");
+ 		delete sock;
+ 		return nullptr;
+ 	}
+@@ -259,7 +259,7 @@ _placement_query_authorizations(PyObject *, PyObject * args) {
+ 	do {
+ 		result_ad.Clear();
+ 		if ( !getClassAd(sock, result_ad)) {
+-			PyErr_SetString( PyExc_HTCondorException, "Failed to receive reply from PlacementD\n");
++			PyErr_SetString( htcondor2_HTCondorException, "Failed to receive reply from PlacementD\n");
+ 			delete sock;
+ 			return nullptr;
+ 		}
+@@ -272,7 +272,7 @@ _placement_query_authorizations(PyObject *, PyObject * args) {
+ 				result_ad.LookupInteger(ATTR_ERROR_CODE, error_code);
+ 				std::string msg;
+ 				formatstr(msg, "PlacementD returned error %d, %s\n", error_code, error_string.c_str());
+-				PyErr_SetString( PyExc_HTCondorException, msg.c_str());
++				PyErr_SetString( htcondor2_HTCondorException, msg.c_str());
+ 				delete sock;
+ 				return nullptr;
+ 			}
+diff --git a/src/python-bindings/htcondor2/queue_connection.cpp b/src/python-bindings/htcondor2/queue_connection.cpp
+index e6bb2bbc8b..5eac4c84fc 100644
+--- a/src/python-bindings/htcondor2/queue_connection.cpp
++++ b/src/python-bindings/htcondor2/queue_connection.cpp
+@@ -31,7 +31,7 @@ QueueConnection::schedd_connect( DCSchedd & schedd ) {
+     q = ConnectQ(schedd);
+     if( q == NULL ) {
+         // This was HTCondorIOError, in version 1.
+-        PyErr_SetString(PyExc_HTCondorException, "Failed to connect to schedd.");
++        PyErr_SetString(htcondor2_HTCondorException, "Failed to connect to schedd.");
+         return false;
+     }
+ 
+diff --git a/src/python-bindings/htcondor2/remote_param.cpp b/src/python-bindings/htcondor2/remote_param.cpp
+index 5aa658716f..d1d12d33cc 100644
+--- a/src/python-bindings/htcondor2/remote_param.cpp
++++ b/src/python-bindings/htcondor2/remote_param.cpp
+@@ -19,7 +19,7 @@ start_config_command( int cmd, ReliSock & sock, const ClassAd & location ) {
+         dprintf( D_NETWORK | D_VERBOSE, "start_config_command(): sock.connect() failed: %s\n", errorStack.getFullText().c_str() );
+ 
+         // This was HTCondorValueError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Failed to connect to daemon." );
++        PyErr_SetString( htcondor2_HTCondorException, "Failed to connect to daemon." );
+         return false;
+     }
+ 
+@@ -28,7 +28,7 @@ start_config_command( int cmd, ReliSock & sock, const ClassAd & location ) {
+         dprintf( D_NETWORK | D_VERBOSE, "start_config_command(): d.startCommand() failed: %s\n", errorStack.getFullText().c_str() );
+ 
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Failed to start command." );
++        PyErr_SetString( htcondor2_HTCondorException, "Failed to start command." );
+         return false;
+     }
+ 
+@@ -60,12 +60,12 @@ _remote_param_keys( PyObject *, PyObject * args ) {
+     std::string payload = "?names";
+     if(! sock.put(payload)) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Failed to send request for parameter names." );
++        PyErr_SetString( htcondor2_HTCondorException, "Failed to send request for parameter names." );
+         return NULL;
+     }
+     if(! sock.end_of_message()) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Failed to send EOM for parameter names." );
++        PyErr_SetString( htcondor2_HTCondorException, "Failed to send EOM for parameter names." );
+         return NULL;
+     }
+ 
+@@ -74,14 +74,14 @@ _remote_param_keys( PyObject *, PyObject * args ) {
+     std::string reply;
+     if(! sock.code(reply)) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Failed to receive reply for parameter names." );
++        PyErr_SetString( htcondor2_HTCondorException, "Failed to receive reply for parameter names." );
+         return NULL;
+     }
+ 
+     if( reply == "Not defined" ) {
+         if(! sock.end_of_message()) {
+             // This was HTCondorIOError in version 1.
+-            PyErr_SetString( PyExc_HTCondorException, "Failed to receive EOM from remote daemon (unsupported version)." );
++            PyErr_SetString( htcondor2_HTCondorException, "Failed to receive EOM from remote daemon (unsupported version)." );
+             return NULL;
+         }
+ 
+@@ -90,14 +90,14 @@ _remote_param_keys( PyObject *, PyObject * args ) {
+         // half-ass a check by looking for a known knob name.
+ 
+         // This was HTCondorReplyError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Not authorized to query remote daemon." );
++        PyErr_SetString( htcondor2_HTCondorException, "Not authorized to query remote daemon." );
+         return NULL;
+     }
+     if( reply[0] == '!' ) {
+         sock.end_of_message();
+ 
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Remote daemon failed to get parameter names." );
++        PyErr_SetString( htcondor2_HTCondorException, "Remote daemon failed to get parameter names." );
+         return NULL;
+     }
+ 
+@@ -110,7 +110,7 @@ _remote_param_keys( PyObject *, PyObject * args ) {
+     while(! sock.peek_end_of_message()) {
+         if(! sock.code(key)) {
+             // This was HTCondorIOError in version 1.
+-            PyErr_SetString( PyExc_HTCondorException, "Failed to read parameter name." );
++            PyErr_SetString( htcondor2_HTCondorException, "Failed to read parameter name." );
+             return NULL;
+         }
+ 
+@@ -119,7 +119,7 @@ _remote_param_keys( PyObject *, PyObject * args ) {
+ 
+     if(! sock.end_of_message()) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Failed to receive final EOM for parameter names." );
++        PyErr_SetString( htcondor2_HTCondorException, "Failed to receive final EOM for parameter names." );
+         return NULL;
+     }
+ 
+@@ -152,12 +152,12 @@ _remote_param_get( PyObject *, PyObject * args ) {
+ 
+     if(! sock.put(key)) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Can't send requested param name." );
++        PyErr_SetString( htcondor2_HTCondorException, "Can't send requested param name." );
+         return NULL;
+     }
+     if(! sock.end_of_message()) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Can't send EOM for param name." );
++        PyErr_SetString( htcondor2_HTCondorException, "Can't send EOM for param name." );
+         return NULL;
+     }
+ 
+@@ -167,12 +167,12 @@ _remote_param_get( PyObject *, PyObject * args ) {
+     std::string value;
+     if(! sock.code(value)) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Failed to receive reply from daemon for param value." );
++        PyErr_SetString( htcondor2_HTCondorException, "Failed to receive reply from daemon for param value." );
+         return NULL;
+     }
+     if(! sock.end_of_message()) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Failed to receive EOM from daemon for param value." );
++        PyErr_SetString( htcondor2_HTCondorException, "Failed to receive EOM from daemon for param value." );
+         return NULL;
+     }
+ 
+@@ -206,19 +206,19 @@ _remote_param_set( PyObject *, PyObject * args ) {
+ 
+     if(! sock.put(key)) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Can't send requested param name." );
++        PyErr_SetString( htcondor2_HTCondorException, "Can't send requested param name." );
+         return NULL;
+     }
+     std::string wtaf;
+     formatstr( wtaf, "%s = %s", key, value );
+     if(! sock.code(wtaf)) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Can't send requested param value." );
++        PyErr_SetString( htcondor2_HTCondorException, "Can't send requested param value." );
+         return NULL;
+     }
+     if(! sock.end_of_message()) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Can't send EOM for param name." );
++        PyErr_SetString( htcondor2_HTCondorException, "Can't send EOM for param name." );
+         return NULL;
+     }
+ 
+@@ -227,17 +227,17 @@ _remote_param_set( PyObject *, PyObject * args ) {
+     int rval = 0;
+     if(! sock.code(rval)) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Failed to receive reply from daemon after setting param." );
++        PyErr_SetString( htcondor2_HTCondorException, "Failed to receive reply from daemon after setting param." );
+         return NULL;
+     }
+     if(! sock.end_of_message()) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Failed to receive EOM from daemon after setting param value." );
++        PyErr_SetString( htcondor2_HTCondorException, "Failed to receive EOM from daemon after setting param value." );
+         return NULL;
+     }
+     if( rval < 0 ) {
+         // This was HTCondorReplyError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Failed to set remote daemon parameter." );
++        PyErr_SetString( htcondor2_HTCondorException, "Failed to set remote daemon parameter." );
+         return NULL;
+     }
+ 
+diff --git a/src/python-bindings/htcondor2/schedd.cpp b/src/python-bindings/htcondor2/schedd.cpp
+index 3d8b02d240..4602aeadcf 100644
+--- a/src/python-bindings/htcondor2/schedd.cpp
++++ b/src/python-bindings/htcondor2/schedd.cpp
+@@ -84,19 +84,19 @@ _schedd_query(PyObject *, PyObject * args) {
+         case Q_PARSE_ERROR:
+         case Q_INVALID_CATEGORY:
+             // This was ClassAdParseError in version 1.
+-            PyErr_SetString(PyExc_HTCondorException, "Parse error in constraint");
++            PyErr_SetString(htcondor2_HTCondorException, "Parse error in constraint");
+             return NULL;
+ 
+         case Q_UNSUPPORTED_OPTION_ERROR:
+             // This was HTCondorIOError in version 1.
+-            PyErr_SetString(PyExc_HTCondorException, "Query fetch option unsupported by this schedd.");
++            PyErr_SetString(htcondor2_HTCondorException, "Query fetch option unsupported by this schedd.");
+             return NULL;
+ 
+         default:
+             // This was HTCondorIOError in version 1.
+             std::string error = "Failed to fetch ads from schedd, errmsg="
+                               + errStack.getFullText();
+-            PyErr_SetString(PyExc_HTCondorException, error.c_str());
++            PyErr_SetString(htcondor2_HTCondorException, error.c_str());
+             return NULL;
+     }
+ 
+@@ -198,18 +198,18 @@ _schedd_userrec_query(PyObject *, PyObject * args) {
+ 
+             case Q_UNSUPPORTED_OPTION_ERROR:
+                 // This was HTCondorIOError in version 1.
+-                PyErr_SetString(PyExc_HTCondorException, "Query fetch option unsupported by this schedd.");
++                PyErr_SetString(htcondor2_HTCondorException, "Query fetch option unsupported by this schedd.");
+                 break;
+ 
+             case SC_ERR_BAD_CONSTRAINT:
+-                PyErr_SetString(PyExc_HTCondorException, "Parse error in constraint");
++                PyErr_SetString(htcondor2_HTCondorException, "Parse error in constraint");
+                 break;
+ 
+             default:
+                 // This was HTCondorIOError in version 1.
+                 std::string error = "Failed to fetch ads from schedd, errmsg="
+                                   + errStack.getFullText();
+-                PyErr_SetString(PyExc_HTCondorException, error.c_str());
++                PyErr_SetString(htcondor2_HTCondorException, error.c_str());
+                 break;
+         }
+     }
+@@ -271,13 +271,13 @@ _schedd_act_on_job_ids(PyObject *, PyObject * args) {
+ 
+         default:
+             // This was HTCondorEnumError, in version 1.
+-            PyErr_SetString(PyExc_HTCondorException, "Job action not implemented.");
++            PyErr_SetString(htcondor2_HTCondorException, "Job action not implemented.");
+             return NULL;
+     }
+ 
+     if( result == NULL ) {
+         // This was HTCondorReplyError, in version 1.
+-        PyErr_SetString(PyExc_HTCondorException, "Error when performing action on the schedd.");
++        PyErr_SetString(htcondor2_HTCondorException, "Error when performing action on the schedd.");
+         return NULL;
+     }
+ 
+@@ -345,13 +345,13 @@ _schedd_act_on_job_constraint(PyObject *, PyObject * args) {
+ 
+         default:
+             // This was HTCondorEnumError, in version 1.
+-            PyErr_SetString(PyExc_HTCondorException, "Job action not implemented.");
++            PyErr_SetString(htcondor2_HTCondorException, "Job action not implemented.");
+             return NULL;
+     }
+ 
+     if( result == NULL ) {
+         // This was HTCondorReplyError, in version 1.
+-        PyErr_SetString(PyExc_HTCondorException, "Error when performing action on the schedd.");
++        PyErr_SetString(htcondor2_HTCondorException, "Error when performing action on the schedd.");
+         return NULL;
+     }
+ 
+@@ -381,7 +381,7 @@ _schedd_act_on_userrec_list(PyObject *, PyObject * args) {
+     bool list_of_ads =  (action & 0x20000) != 0;
+     bool is_project = (action & 0x80000) != 0;
+     if ((action & ~0xBFFFF) != 0 || cmd < ENABLE_USERREC || cmd > DELETE_USERREC) {
+-        PyErr_SetString(PyExc_HTCondorException, "Disable Projects not implemented.");
++        PyErr_SetString(htcondor2_HTCondorException, "Disable Projects not implemented.");
+         return NULL;
+     }
+ 
+@@ -448,7 +448,7 @@ _schedd_act_on_userrec_list(PyObject *, PyObject * args) {
+ 
+     case DISABLE_USERREC:
+         if (list_of_ads) {
+-            PyErr_SetString(PyExc_HTCondorException, "Disable mixed users and projects not implemented.");
++            PyErr_SetString(htcondor2_HTCondorException, "Disable mixed users and projects not implemented.");
+         } else if (is_project) {
+             result = schedd.disableProjects(&name_vec[0], num_names, reason_string, &errstack);
+         } else {
+@@ -458,7 +458,7 @@ _schedd_act_on_userrec_list(PyObject *, PyObject * args) {
+ 
+     case DELETE_USERREC:
+         if (list_of_ads) {
+-            PyErr_SetString(PyExc_HTCondorException, "Remove mixed users and projects not implemented.");
++            PyErr_SetString(htcondor2_HTCondorException, "Remove mixed users and projects not implemented.");
+         } else if (is_project) {
+             result = schedd.removeProjects(&name_vec[0], num_names, reason_string, &errstack);
+         } else {
+@@ -468,7 +468,7 @@ _schedd_act_on_userrec_list(PyObject *, PyObject * args) {
+ 
+     case EDIT_USERREC:
+         if ( ! list_of_ads) {
+-            PyErr_SetString(PyExc_HTCondorException, "Edit requires a list of ads.");
++            PyErr_SetString(htcondor2_HTCondorException, "Edit requires a list of ads.");
+         } else {
+             if (is_project) {
+                 result = schedd.updateProjectAds(ads, &errstack);
+@@ -481,15 +481,15 @@ _schedd_act_on_userrec_list(PyObject *, PyObject * args) {
+ 
+     default:
+         if (is_project) {
+-            PyErr_SetString(PyExc_HTCondorException, "Project action not implemented.");
++            PyErr_SetString(htcondor2_HTCondorException, "Project action not implemented.");
+         } else {
+-            PyErr_SetString(PyExc_HTCondorException, "User action not implemented.");
++            PyErr_SetString(htcondor2_HTCondorException, "User action not implemented.");
+         }
+         break;
+     }
+ 
+     if( result == NULL ) {
+-        PyErr_SetString(PyExc_HTCondorException, "Error when performing user or project action on the schedd.");
++        PyErr_SetString(htcondor2_HTCondorException, "Error when performing user or project action on the schedd.");
+         return NULL;
+     }
+ 
+@@ -516,7 +516,7 @@ _schedd_act_on_userrec_constraint(PyObject *, PyObject * args) {
+     //bool create_if = (action & 0x10000) != 0;
+     bool is_project = (action & 0x80000) != 0;
+     if ((action & ~0x9FFFF) != 0 || cmd < ENABLE_USERREC || cmd > DELETE_USERREC) {
+-        PyErr_SetString(PyExc_HTCondorException, "Disable Projects not implemented.");
++        PyErr_SetString(htcondor2_HTCondorException, "Disable Projects not implemented.");
+         return NULL;
+     }
+ 
+@@ -541,7 +541,7 @@ _schedd_act_on_userrec_constraint(PyObject *, PyObject * args) {
+     switch (cmd) {
+     case ENABLE_USERREC:
+         if (is_project) {
+-            PyErr_SetString(PyExc_HTCondorException, "Enable Projects not implemented.");
++            PyErr_SetString(htcondor2_HTCondorException, "Enable Projects not implemented.");
+         } else {
+             result = schedd.enableUsers(constraint, &errstack);
+         }
+@@ -549,7 +549,7 @@ _schedd_act_on_userrec_constraint(PyObject *, PyObject * args) {
+ 
+     case DISABLE_USERREC:
+         if (is_project) {
+-            PyErr_SetString(PyExc_HTCondorException, "Disable Projects not implemented.");
++            PyErr_SetString(htcondor2_HTCondorException, "Disable Projects not implemented.");
+         } else {
+             result = schedd.disableUsers(constraint, reason_string, &errstack);
+         }
+@@ -565,15 +565,15 @@ _schedd_act_on_userrec_constraint(PyObject *, PyObject * args) {
+ 
+     default:
+         if (is_project) {
+-            PyErr_SetString(PyExc_HTCondorException, "Project action not implemented.");
++            PyErr_SetString(htcondor2_HTCondorException, "Project action not implemented.");
+         } else {
+-            PyErr_SetString(PyExc_HTCondorException, "User action not implemented.");
++            PyErr_SetString(htcondor2_HTCondorException, "User action not implemented.");
+         }
+         break;
+     }
+ 
+     if( result == NULL ) {
+-        PyErr_SetString(PyExc_HTCondorException, "Error when performing user or project action on the schedd.");
++        PyErr_SetString(htcondor2_HTCondorException, "Error when performing user or project action on the schedd.");
+         return NULL;
+     }
+ 
+@@ -602,7 +602,7 @@ _schedd_edit_job_ids(PyObject *, PyObject * args) {
+     QueueConnection qc;
+     if(! qc.connect(addr)) {
+         // This was HTCondorIOError, in version 1.
+-        PyErr_SetString(PyExc_HTCondorException, "Failed to connect to schedd.");
++        PyErr_SetString(htcondor2_HTCondorException, "Failed to connect to schedd.");
+         return NULL;
+     }
+ 
+@@ -622,7 +622,7 @@ _schedd_edit_job_ids(PyObject *, PyObject * args) {
+             qc.abort();
+ 
+             // This was HTCondorIOError, in version 1.
+-            PyErr_SetString(PyExc_HTCondorException, "Unable to edit job");
++            PyErr_SetString(htcondor2_HTCondorException, "Unable to edit job");
+             return NULL;
+         }
+ 
+@@ -633,7 +633,7 @@ _schedd_edit_job_ids(PyObject *, PyObject * args) {
+     std::string message;
+     if(! qc.commit(message)) {
+         // This was HTCondorIOError, in version 1.
+-        PyErr_SetString(PyExc_HTCondorException, ("Unable to commit transaction:" + message).c_str());
++        PyErr_SetString(htcondor2_HTCondorException, ("Unable to commit transaction:" + message).c_str());
+         return NULL;
+     }
+ 
+@@ -669,7 +669,7 @@ _schedd_edit_job_constraint(PyObject *, PyObject * args) {
+     QueueConnection qc;
+     if(! qc.connect(addr)) {
+         // This was HTCondorIOError, in version 1.
+-        PyErr_SetString(PyExc_HTCondorException, "Failed to connect to schedd.");
++        PyErr_SetString(htcondor2_HTCondorException, "Failed to connect to schedd.");
+         return NULL;
+     }
+ 
+@@ -678,7 +678,7 @@ _schedd_edit_job_constraint(PyObject *, PyObject * args) {
+         qc.abort();
+ 
+         // This was HTCondorIOError, in version 1.
+-        PyErr_SetString(PyExc_HTCondorException, "Unable to edit jobs matching constraint");
++        PyErr_SetString(htcondor2_HTCondorException, "Unable to edit jobs matching constraint");
+         return NULL;
+     }
+ 
+@@ -686,7 +686,7 @@ _schedd_edit_job_constraint(PyObject *, PyObject * args) {
+     std::string message;
+     if(! qc.commit(message)) {
+         // This was HTCondorIOError, in version 1.
+-        PyErr_SetString(PyExc_HTCondorException, ("Unable to commit transaction: " + message).c_str());
++        PyErr_SetString(htcondor2_HTCondorException, ("Unable to commit transaction: " + message).c_str());
+         return NULL;
+     }
+ 
+@@ -740,12 +740,12 @@ _schedd_export_job_ids(PyObject *, PyObject * args) {
+ 
+     if( errorStack.code() > 0 ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, errorStack.getFullText(true).c_str() );
++        PyErr_SetString( htcondor2_HTCondorException, errorStack.getFullText(true).c_str() );
+         return NULL;
+     }
+     if( result == NULL ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "No result ad" );
++        PyErr_SetString( htcondor2_HTCondorException, "No result ad" );
+         return NULL;
+     }
+ 
+@@ -780,12 +780,12 @@ _schedd_export_job_constraint(PyObject *, PyObject * args) {
+ 
+     if( errorStack.code() > 0 ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, errorStack.getFullText(true).c_str() );
++        PyErr_SetString( htcondor2_HTCondorException, errorStack.getFullText(true).c_str() );
+         return NULL;
+     }
+     if( result == NULL ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "No result ad" );
++        PyErr_SetString( htcondor2_HTCondorException, "No result ad" );
+         return NULL;
+     }
+ 
+@@ -815,7 +815,7 @@ _schedd_import_exported_job_results(PyObject *, PyObject * args) {
+ 
+     if( result == NULL ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "No result ad" );
++        PyErr_SetString( htcondor2_HTCondorException, "No result ad" );
+         return NULL;
+     }
+ 
+@@ -846,12 +846,12 @@ _schedd_unexport_job_ids(PyObject *, PyObject * args) {
+ 
+     if( errorStack.code() > 0 ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, errorStack.getFullText(true).c_str() );
++        PyErr_SetString( htcondor2_HTCondorException, errorStack.getFullText(true).c_str() );
+         return NULL;
+     }
+     if( result == NULL ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "No result ad" );
++        PyErr_SetString( htcondor2_HTCondorException, "No result ad" );
+         return NULL;
+     }
+ 
+@@ -883,12 +883,12 @@ _schedd_unexport_job_constraint(PyObject *, PyObject * args) {
+ 
+     if( errorStack.code() > 0 ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, errorStack.getFullText(true).c_str() );
++        PyErr_SetString( htcondor2_HTCondorException, errorStack.getFullText(true).c_str() );
+         return NULL;
+     }
+     if( result == NULL ) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "No result ad" );
++        PyErr_SetString( htcondor2_HTCondorException, "No result ad" );
+         return NULL;
+     }
+ 
+@@ -963,7 +963,7 @@ _schedd_submit( PyObject *, PyObject * args ) {
+             + sb->error_stack()->getFullText();
+ 
+         // This was HTCondorInternalError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, error.c_str() );
++        PyErr_SetString( htcondor2_HTCondorException, error.c_str() );
+         return NULL;
+     }
+ 
+@@ -979,7 +979,7 @@ _schedd_submit( PyObject *, PyObject * args ) {
+     {
+         if (scheddQ.Connect(schedd, errstack) == 0) {
+             errmsg = "Failed to connect to schedd, errmsg=" + errstack.getFullText();
+-            PyErr_SetString(PyExc_HTCondorException, errmsg.c_str());
++            PyErr_SetString(htcondor2_HTCondorException, errmsg.c_str());
+             return NULL;
+         }
+         myq = &scheddQ;
+@@ -1021,7 +1021,7 @@ _schedd_submit( PyObject *, PyObject * args ) {
+ 
+         // This was HTCondorInternalError in version 1.
+         errmsg = "Failed to create new cluster." + errstack.getFullText();
+-        PyErr_SetString( PyExc_HTCondorException, errmsg.c_str() );
++        PyErr_SetString( htcondor2_HTCondorException, errmsg.c_str() );
+ 
+         myq->disconnect(false, errstack);
+         sb->cleanup_submit();
+@@ -1053,7 +1053,7 @@ _schedd_submit( PyObject *, PyObject * args ) {
+             int procID = myq->get_NewProc(clusterID);
+             if (procID != jid.proc) {
+                 formatstr(errmsg, "expected next ProcId to be %d, but Schedd says %d", jid.proc, procID);
+-                PyErr_SetString( PyExc_HTCondorException, errmsg.c_str() );
++                PyErr_SetString( htcondor2_HTCondorException, errmsg.c_str() );
+                 numJobs = -1;
+                 break;
+             }
+@@ -1063,20 +1063,20 @@ _schedd_submit( PyObject *, PyObject * args ) {
+             std::string submitDigest;
+             sb->make_digest( submitDigest, clusterID, ssqa.vars(), 0 );
+             if( submitDigest.empty() ) {
+-                PyErr_SetString( PyExc_HTCondorException, "Failed to make submit digest (late materialization)" );
++                PyErr_SetString( htcondor2_HTCondorException, "Failed to make submit digest (late materialization)" );
+                 numJobs = -1;
+                 break;
+             }
+ 
+             if (myq->send_Itemdata(clusterID, ssqa.m_fea, errmsg) < 0) {
+                 errmsg.insert(0, "Failed to send item data (late materialization), ");
+-                PyErr_SetString( PyExc_HTCondorException, errmsg.c_str());
++                PyErr_SetString( htcondor2_HTCondorException, errmsg.c_str());
+                 numJobs = -1;
+                 break;
+             }
+ 
+             if (0 != append_queue_statement(submitDigest, ssqa.m_fea)) {
+-                PyErr_SetString( PyExc_HTCondorException, "Failed to append queue statement (late materialization)" );
++                PyErr_SetString( htcondor2_HTCondorException, "Failed to append queue statement (late materialization)" );
+                 numJobs = -1;
+                 break;
+             }
+@@ -1089,7 +1089,7 @@ _schedd_submit( PyObject *, PyObject * args ) {
+ 
+             // send the submit digest
+             if (myq->set_Factory(clusterID, (int)maxMaterialize, "", submitDigest.c_str()) < 0) {
+-                PyErr_SetString( PyExc_HTCondorException, "Failed to send submit digest (late materialization)" );
++                PyErr_SetString( htcondor2_HTCondorException, "Failed to send submit digest (late materialization)" );
+                 numJobs = -1;
+                 break;
+             }
+@@ -1106,7 +1106,7 @@ _schedd_submit( PyObject *, PyObject * args ) {
+             if (isFactoryJob) error += " (late materialization)";
+             formatstr_cat( error, ", errmsg=%s", sb->error_stack()->getFullText(true).c_str() );
+             // This was HTCondorInternalError in version 1.
+-            PyErr_SetString( PyExc_HTCondorException, error.c_str() );
++            PyErr_SetString( htcondor2_HTCondorException, error.c_str() );
+             numJobs = -1;
+             break;
+         }
+@@ -1114,7 +1114,7 @@ _schedd_submit( PyObject *, PyObject * args ) {
+         if (send_cluster_ad) { // we need to send the cluster ad
+             clusterAd = procAd->GetChainedParentAd();
+             if(! clusterAd) {
+-                PyErr_SetString( PyExc_HTCondorException, "Failed to get parent ad (late materialization)" );
++                PyErr_SetString( htcondor2_HTCondorException, "Failed to get parent ad (late materialization)" );
+                 numJobs = -1;
+                 break;
+             }
+@@ -1125,7 +1125,7 @@ _schedd_submit( PyObject *, PyObject * args ) {
+                 int jobset_version = 0;
+                 if (myq->has_send_jobset(jobset_version)) {
+                     if (myq->send_Jobset(clusterID, jobsetAd) < 0) {
+-                        PyErr_SetString( PyExc_HTCondorException, "Failed to send Jobset Ad" );
++                        PyErr_SetString( htcondor2_HTCondorException, "Failed to send Jobset Ad" );
+                         numJobs = -1;
+                         break;
+                     }
+@@ -1135,7 +1135,7 @@ _schedd_submit( PyObject *, PyObject * args ) {
+             // send the cluster ad
+             errmsg = myq->send_JobAttributes(JOB_ID_KEY(clusterID, -1), *clusterAd, SetAttribute_NoAck);
+             if ( ! errmsg.empty()) {
+-                PyErr_SetString( PyExc_HTCondorException, "Failed to send Cluster Ad");
++                PyErr_SetString( htcondor2_HTCondorException, "Failed to send Cluster Ad");
+                 numJobs = -1;
+                 break;
+             }
+@@ -1152,7 +1152,7 @@ _schedd_submit( PyObject *, PyObject * args ) {
+         // send the proc ad
+         errmsg = myq->send_JobAttributes(jid, *procAd, SetAttribute_NoAck);
+         if ( ! errmsg.empty()) {
+-            PyErr_SetString( PyExc_HTCondorException, errmsg.c_str() );
++            PyErr_SetString( htcondor2_HTCondorException, errmsg.c_str() );
+             numJobs = -1;
+             break;
+         }
+@@ -1171,7 +1171,7 @@ _schedd_submit( PyObject *, PyObject * args ) {
+     if ( ! myq->disconnect(commit_transaction, errstack)) {
+         if (commit_transaction) {
+             errmsg = "Unable to commit transaction, " + errstack.getFullText();
+-            PyErr_SetString(PyExc_HTCondorException, errmsg.c_str());
++            PyErr_SetString(htcondor2_HTCondorException, errmsg.c_str());
+         }
+         if (spooledProcAds) {
+             while ( ! spooledProcAds->empty()) {
+@@ -1294,7 +1294,7 @@ _history_query(PyObject *, PyObject * args) {
+             break;
+         case 3: /* HRS_DAEMON_HIST */
+             if(!adFilter || adFilter[0] == '\0') {
+-                PyErr_SetString( PyExc_HTCondorException, "missing subsystem for daemon history source" );
++                PyErr_SetString( htcondor2_HTCondorException, "missing subsystem for daemon history source" );
+                 return NULL;
+             }
+             commandAd.InsertAttr(ATTR_HISTORY_RECORD_SOURCE, "DAEMON");
+@@ -1303,7 +1303,7 @@ _history_query(PyObject *, PyObject * args) {
+             break;
+         default:
+             // This was HTCondorValueError in version 1.
+-            PyErr_SetString( PyExc_HTCondorException, "unknown history record source" );
++            PyErr_SetString( htcondor2_HTCondorException, "unknown history record source" );
+             return NULL;
+     }
+ 
+@@ -1324,19 +1324,19 @@ _history_query(PyObject *, PyObject * args) {
+         }
+ 
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, message );
++        PyErr_SetString( htcondor2_HTCondorException, message );
+         return NULL;
+     }
+ 
+     if(! putClassAd( sock, commandAd )) {
+         // This was HTCondorIOError in version 1.
+-         PyErr_SetString( PyExc_HTCondorException, "Unable to send history request classad" );
++         PyErr_SetString( htcondor2_HTCondorException, "Unable to send history request classad" );
+         return NULL;
+     }
+ 
+     if(! sock->end_of_message()) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Unable to send end-of-message" );
++        PyErr_SetString( htcondor2_HTCondorException, "Unable to send end-of-message" );
+         return NULL;
+     }
+ 
+@@ -1348,7 +1348,7 @@ _history_query(PyObject *, PyObject * args) {
+ 
+         if(! getClassAd( sock, result )) {
+             // This was HTCondorIOError in version 1.
+-            PyErr_SetString( PyExc_HTCondorException, "Failed to receive history ad." );
++            PyErr_SetString( htcondor2_HTCondorException, "Failed to receive history ad." );
+             return NULL;
+         }
+ 
+@@ -1356,7 +1356,7 @@ _history_query(PyObject *, PyObject * args) {
+         if( result.EvaluateAttrInt(ATTR_OWNER, owner) && (owner == 0) ) {
+             if(! sock->end_of_message()) {
+                 // This was HTCondorIOError in version 1.
+-                PyErr_SetString( PyExc_HTCondorException, "Failed to receive end-of-message." );
++                PyErr_SetString( htcondor2_HTCondorException, "Failed to receive end-of-message." );
+                 return NULL;
+             }
+             sock->close();
+@@ -1367,7 +1367,7 @@ _history_query(PyObject *, PyObject * args) {
+               errorCode != 0 &&
+               result.EvaluateAttrString(ATTR_ERROR_STRING, errorMessage) ) {
+                 // This was HTCondorIOError in version 1.
+-                PyErr_SetString( PyExc_HTCondorException, errorMessage.c_str() );
++                PyErr_SetString( htcondor2_HTCondorException, errorMessage.c_str() );
+                 return NULL;
+             }
+ 
+@@ -1375,7 +1375,7 @@ _history_query(PyObject *, PyObject * args) {
+             if( result.EvaluateAttrInt("MalformedAds", malformedAds) &&
+               malformedAds != 0 ) {
+                 // This was HTCondorIOError in version 1.
+-                PyErr_SetString( PyExc_HTCondorException, "Remote side had parse errors in history file" );
++                PyErr_SetString( htcondor2_HTCondorException, "Remote side had parse errors in history file" );
+                 return NULL;
+             }
+ 
+@@ -1383,7 +1383,7 @@ _history_query(PyObject *, PyObject * args) {
+             if( (! result.EvaluateAttrInt(ATTR_NUM_MATCHES, matches)) ||
+               matches != (long long)results.size() ) {
+                 // This was (incorrectly) HTCondorValueError in version 1.
+-                PyErr_SetString( PyExc_HTCondorException, "Incorrect number of ads received" );
++                PyErr_SetString( htcondor2_HTCondorException, "Incorrect number of ads received" );
+                 return NULL;
+             }
+ 
+@@ -1425,7 +1425,7 @@ retrieve_job_from( const char * addr, const char * constraint ) {
+     bool result = schedd.receiveJobSandbox(constraint, & errStack);
+     if(! result) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString(PyExc_HTCondorException, errStack.getFullText().c_str());
++        PyErr_SetString(htcondor2_HTCondorException, errStack.getFullText().c_str());
+         return NULL;
+     }
+ 
+@@ -1506,7 +1506,7 @@ _schedd_spool(PyObject *, PyObject * args) {
+ 
+     if(! result) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, errorStack.getFullText(true).c_str() );
++        PyErr_SetString( htcondor2_HTCondorException, errorStack.getFullText(true).c_str() );
+         return NULL;
+     }
+ 
+@@ -1553,7 +1553,7 @@ _schedd_refresh_gsi_proxy(PyObject *, PyObject * args) {
+         );
+         if(! result ) {
+             // This was HTCondorIOError in version 1.
+-            PyErr_SetString( PyExc_HTCondorException, errorStack.getFullText(true).c_str() );
++            PyErr_SetString( htcondor2_HTCondorException, errorStack.getFullText(true).c_str() );
+             return NULL;
+         }
+ 
+@@ -1567,14 +1567,14 @@ _schedd_refresh_gsi_proxy(PyObject *, PyObject * args) {
+         );
+         if(! result ) {
+             // This was HTCondorIOError in version 1.
+-            PyErr_SetString( PyExc_HTCondorException, errorStack.getFullText(true).c_str() );
++            PyErr_SetString( htcondor2_HTCondorException, errorStack.getFullText(true).c_str() );
+             return NULL;
+         }
+ 
+         time_t result_expiration = x509_proxy_expiration_time(path);
+         if( result_expiration < 0 ) {
+             // This was HTCondorValueError in version 1.
+-            PyErr_SetString( PyExc_HTCondorException, "Unable to determine proxy expiration time" );
++            PyErr_SetString( htcondor2_HTCondorException, "Unable to determine proxy expiration time" );
+             return NULL;
+         }
+ 
+@@ -1600,13 +1600,13 @@ _schedd_get_dag_contact_info(PyObject *, PyObject * args) {
+     ClassAd * result = schedd.getDAGManContact( cluster, errorStack );
+ 
+     if( errorStack.code() > 0 ) {
+-        PyErr_SetString( PyExc_HTCondorException, errorStack.getFullText(true).c_str() );
++        PyErr_SetString( htcondor2_HTCondorException, errorStack.getFullText(true).c_str() );
+         return NULL;
+     }
+ 
+     if( result == NULL ) {
+         // Throw exception due to no result ad.
+-        PyErr_SetString( PyExc_HTCondorException, "No result ad" );
++        PyErr_SetString( htcondor2_HTCondorException, "No result ad" );
+         return NULL;
+     }
+ 
+@@ -1642,7 +1642,7 @@ _schedd_get_claims(PyObject *, PyObject * args) {
+     bool result = schedd.getClaims(results, queryAd, errStack);
+ 
+     if (!result) {
+-        PyErr_SetString(PyExc_HTCondorException, "Cannot query schedd");
++        PyErr_SetString(htcondor2_HTCondorException, "Cannot query schedd");
+         return nullptr;
+     }
+ 
+@@ -1689,7 +1689,7 @@ _schedd_create_ocu(PyObject *, PyObject * args) {
+ 	ClassAd result = schedd.createOCU(*ocu_ad, &errStack);
+ 
+     if (result.empty()) {
+-        PyErr_SetString(PyExc_HTCondorException, "Cannot send OCU creation request to schedd");
++        PyErr_SetString(htcondor2_HTCondorException, "Cannot send OCU creation request to schedd");
+         return nullptr;
+     }
+ 
+@@ -1717,7 +1717,7 @@ _schedd_remove_ocu(PyObject *, PyObject * args) {
+ 	ClassAd result = schedd.removeOCU(ocu_ad, &errStack);
+ 
+     if (result.empty()) {
+-        PyErr_SetString(PyExc_HTCondorException, "Cannot send OCU removal request to schedd");
++        PyErr_SetString(htcondor2_HTCondorException, "Cannot send OCU removal request to schedd");
+         return nullptr;
+     }
+ 
+@@ -1742,7 +1742,7 @@ _schedd_query_ocu(PyObject *, PyObject * args) {
+ 	std::vector<ClassAd> results = schedd.queryOCU(*query_ad, &errStack);
+ 
+     if (errStack.code() > 0) {
+-        PyErr_SetString(PyExc_HTCondorException, "Cannot send OCU query request to schedd");
++        PyErr_SetString(htcondor2_HTCondorException, "Cannot send OCU query request to schedd");
+         return nullptr;
+     }
+ 
+diff --git a/src/python-bindings/htcondor2/startd.cpp b/src/python-bindings/htcondor2/startd.cpp
+index c431a0f5fb..b2d5c8a268 100644
+--- a/src/python-bindings/htcondor2/startd.cpp
++++ b/src/python-bindings/htcondor2/startd.cpp
+@@ -18,7 +18,7 @@ _startd_drain_jobs(PyObject *, PyObject * args) {
+     bool r = startd.drainJobs( drain_type, reason, on_completion, check, start, requestID );
+     if(! r) {
+         // This was HTCondorReplyError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Startd failed to start draining jobs." );
++        PyErr_SetString( htcondor2_HTCondorException, "Startd failed to start draining jobs." );
+         return NULL;
+     }
+ 
+@@ -40,7 +40,7 @@ _startd_cancel_drain_jobs(PyObject *, PyObject * args) {
+     bool r = startd.cancelDrainJobs( request_id );
+     if(! r) {
+         // This was HTCondorReplyError in version 1.
+-        PyErr_SetString( PyExc_HTCondorException, "Startd failed to cancel draining jobs." );
++        PyErr_SetString( htcondor2_HTCondorException, "Startd failed to cancel draining jobs." );
+         return NULL;
+     }
+ 
+@@ -66,7 +66,7 @@ _startd_rehome(PyObject *, PyObject * args) {
+     bool r = startd.rehome( schedd_name, schedd_pool, timeout, cancel != 0, reboot != 0 );
+     if(! r) {
+         const char * err = startd.error();
+-        PyErr_SetString( PyExc_HTCondorException, err ? err : "Startd failed to process rehome request." );
++        PyErr_SetString( htcondor2_HTCondorException, err ? err : "Startd failed to process rehome request." );
+         return NULL;
+     }
+ 
+@@ -90,13 +90,13 @@ _startd_vacate_slots(PyObject *, PyObject * args) {
+         // treat empty slot name as vacate all
+         bool r = startd.vacateAllClaims(vacate_fast == 1);
+         if(! r) {
+-            PyErr_SetString( PyExc_HTCondorException, "Startd failed send to vacate all claims command." );
++            PyErr_SetString( htcondor2_HTCondorException, "Startd failed send to vacate all claims command." );
+             return NULL;
+         }
+     } else {
+         bool r = startd.vacateClaim(slot_name, vacate_fast == 1);
+         if(! r) {
+-            PyErr_SetString( PyExc_HTCondorException, "Startd failed send to vacate claim command." );
++            PyErr_SetString( htcondor2_HTCondorException, "Startd failed send to vacate claim command." );
+             return NULL;
+         }
+     }
+diff --git a/src/python-bindings/htcondor2/submit.cpp b/src/python-bindings/htcondor2/submit.cpp
+index 24f713745b..9612627aaa 100644
+--- a/src/python-bindings/htcondor2/submit.cpp
++++ b/src/python-bindings/htcondor2/submit.cpp
+@@ -494,7 +494,7 @@ set_dag_options( PyObject * options, DagmanOptions& dag_opts) {
+                 PyErr_SetString(PyExc_TypeError, msg.c_str());
+                 return false;
+             case SetDagOpt::NO_KEY:
+-                PyErr_SetString(PyExc_HTCondorException, "Developer Error: empty key provided to DAGMan options set()");
++                PyErr_SetString(htcondor2_HTCondorException, "Developer Error: empty key provided to DAGMan options set()");
+                 return false;
+             case SetDagOpt::NO_VALUE:
+                 formatstr( msg, "empty value provided for DAGMan option %s", k.c_str() );
+@@ -535,7 +535,7 @@ _submit_from_dag( PyObject *, PyObject * args ) {
+     std::list<std::string> lines;
+     std::string errMsg;
+     if(! du.setUpOptions( dag_opts, lines, &errMsg )) {
+-        PyErr_SetString(PyExc_HTCondorException, errMsg.c_str());
++        PyErr_SetString(htcondor2_HTCondorException, errMsg.c_str());
+         return NULL;
+     }
+ 
+@@ -543,13 +543,13 @@ _submit_from_dag( PyObject *, PyObject * args ) {
+     du.usingPythonBindings = true;
+     if(! du.ensureOutputFilesExist( dag_opts )) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString(PyExc_HTCondorException, "Unable to write condor_dagman output files");
++        PyErr_SetString(htcondor2_HTCondorException, "Unable to write condor_dagman output files");
+         return NULL;
+     }
+ 
+     if(! du.writeSubmitFile( dag_opts, lines )) {
+         // This was HTCondorIOError in version 1.
+-        PyErr_SetString(PyExc_HTCondorException, "Unable to write condor_dagman submit file");
++        PyErr_SetString(htcondor2_HTCondorException, "Unable to write condor_dagman submit file");
+         return NULL;
+     }
+ 
+@@ -665,7 +665,7 @@ _submit_issue_credentials( PyObject *, PyObject * args ) {
+     bool rv = sb->process_job_credentials( nullptr,  URL, error_string ); // TODO: how to get the schedd daemon object here??
+ 
+     if(rv == false) {
+-        PyErr_SetString( PyExc_HTCondorException, error_string.c_str() );
++        PyErr_SetString( htcondor2_HTCondorException, error_string.c_str() );
+         return NULL;
+     }
+ 
+diff --git a/src/python-bindings/htcondor2_impl.cpp b/src/python-bindings/htcondor2_impl.cpp
+index 607a38f0dd..52463ef448 100644
+--- a/src/python-bindings/htcondor2_impl.cpp
++++ b/src/python-bindings/htcondor2_impl.cpp
+@@ -9,7 +9,7 @@
+ #include "common2/py_handle.cpp"
+ 
+ // htcondor.HTCondorException
+-PyObject * PyExc_HTCondorException = NULL;
++PyObject * htcondor2_HTCondorException = NULL;
+ 
+ // htcondor.*
+ #include "condor_version.h"
+@@ -267,12 +267,12 @@ PyInit_htcondor2_impl(void) {
+ 	PyModule_AddObject(the_module, "_handle", pt_handle_object);
+ 
+ 	// Create the new exception type(s).
+-	PyExc_HTCondorException = PyErr_NewExceptionWithDoc(
++	htcondor2_HTCondorException = PyErr_NewExceptionWithDoc(
+ 		"htcondor2_impl.HTCondorException",
+ 		"... the doc string ...",
+ 		NULL, NULL
+ 	);
+-	PyModule_AddObject(the_module, "HTCondorException", PyExc_HTCondorException);
++	PyModule_AddObject(the_module, "HTCondorException", htcondor2_HTCondorException);
+ 
+ 	return the_module;
+ }
+-- 
+2.47.3
+

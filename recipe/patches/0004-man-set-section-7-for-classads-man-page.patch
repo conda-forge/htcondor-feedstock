@@ -1,14 +1,14 @@
-From e16abc29a9a8cff4993cd6b52a840fffbf3ba5a6 Mon Sep 17 00:00:00 2001
+From 58713a0861a5ec92e7f0a476a1860aa71f3f20ec Mon Sep 17 00:00:00 2001
 From: Duncan Macleod <duncan.macleod@ligo.org>
 Date: Fri, 14 Jan 2022 11:37:08 +0000
-Subject: [PATCH 04/12] man: set section 7 for classads man page
+Subject: [PATCH 04/13] man: set section 7 for classads man page
 
 ---
  docs/conf.py | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/docs/conf.py b/docs/conf.py
-index ee322b2e36..a7bd111cf9 100644
+index 17e9d443cd..69808eae44 100644
 --- a/docs/conf.py
 +++ b/docs/conf.py
 @@ -157,7 +157,7 @@ pygments_style = 'colorful'
@@ -21,5 +21,5 @@ index ee322b2e36..a7bd111cf9 100644
          ('condor_advertise', 1),
          ('condor_check_userlogs', 1),
 -- 
-2.43.0
+2.47.3
 

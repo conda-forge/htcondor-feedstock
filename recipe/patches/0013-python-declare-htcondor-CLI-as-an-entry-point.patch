@@ -1,0 +1,76 @@
+From d9119ced95cea58c22ba18aa9343aba043d4b81c Mon Sep 17 00:00:00 2001
+From: Duncan Macleod <macleoddm@cardiff.ac.uk>
+Date: Tue, 1 Dec 2026 17:33:41 +0000
+Subject: [PATCH 13/13] python: declare htcondor CLI as an entry point
+
+---
+ bindings/python/CMakeLists.txt          | 6 +++---
+ bindings/python/install.sh              | 3 ++-
+ bindings/python/setup.py.cmake_template | 5 +++++
+ 3 files changed, 10 insertions(+), 4 deletions(-)
+
+diff --git a/bindings/python/CMakeLists.txt b/bindings/python/CMakeLists.txt
+index cbe7de428d..792d1dfffd 100644
+--- a/bindings/python/CMakeLists.txt
++++ b/bindings/python/CMakeLists.txt
+@@ -178,7 +178,7 @@ if (WITH_PYTHON_BINDINGS OR WITH_PYTHON_BINDINGS_V2 OR WITH_PYTHON_BINDINGS_V3)
+         if (WINDOWS) # Windows can call setup.py as normal
+             install(CODE "execute_process(
+                 WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+-                COMMAND \"${PYTHON_EXECUTABLE}\" ${SETUP_PY} install --root=${CMAKE_INSTALL_PREFIX} --install-lib=${C_PYTHONARCHLIB}
++                COMMAND \"${PYTHON_EXECUTABLE}\" ${SETUP_PY} install --root=${CMAKE_INSTALL_PREFIX} --install-lib=${C_PYTHONARCHLIB} --install-scripts=${C_BIN}
+                 ERROR_VARIABLE _err
+                 RESULT_VARIABLE _ret)
+                 if (NOT \${_ret} EQUAL \"0\")
+@@ -188,7 +188,7 @@ if (WITH_PYTHON_BINDINGS OR WITH_PYTHON_BINDINGS_V2 OR WITH_PYTHON_BINDINGS_V3)
+         else() # non-Windows should call a script that invokes setup.py
+             install(CODE "execute_process(
+                 WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+-                COMMAND ${INSTALL_SH} ${PYTHON_EXECUTABLE} ${SETUP_PY} ${CMAKE_INSTALL_PREFIX} ${C_PYTHONARCHLIB}
++                COMMAND ${INSTALL_SH} ${PYTHON_EXECUTABLE} ${SETUP_PY} ${CMAKE_INSTALL_PREFIX} ${C_PYTHONARCHLIB} ${C_BIN}
+                 ERROR_VARIABLE _err
+                 RESULT_VARIABLE _ret)
+                 if (NOT \${_ret} EQUAL \"0\")
+@@ -224,7 +224,7 @@ if (WITH_PYTHON_BINDINGS OR WITH_PYTHON_BINDINGS_V2 OR WITH_PYTHON_BINDINGS_V3)
+         add_custom_target(python3_bindings ALL DEPENDS ${TIMESTAMP3_FILE})
+         install(CODE "execute_process(
+                 WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+-                COMMAND ${INSTALL_SH} ${PYTHON3_EXECUTABLE} ${SETUP_PY} ${CMAKE_INSTALL_PREFIX} ${C_PYTHON3ARCHLIB}
++                COMMAND ${INSTALL_SH} ${PYTHON3_EXECUTABLE} ${SETUP_PY} ${CMAKE_INSTALL_PREFIX} ${C_PYTHON3ARCHLIB} ${C_BIN}
+                 ERROR_VARIABLE _err
+                 RESULT_VARIABLE _ret)
+                 if (NOT \${_ret} EQUAL \"0\")
+diff --git a/bindings/python/install.sh b/bindings/python/install.sh
+index fe230a5c18..900d94326e 100755
+--- a/bindings/python/install.sh
++++ b/bindings/python/install.sh
+@@ -5,10 +5,11 @@ PYTHON=$1
+ SETUP_PY=$2
+ PREFIX=$3
+ LIB_DIR=$4
++BIN_DIR=$5
+ 
+ if [ ! -z "$DESTDIR" ]; then
+     echo "Prepending PREFIX with DESTDIR"
+     PREFIX=${DESTDIR}/${PREFIX}
+ fi
+ 
+-$PYTHON $SETUP_PY install --root=$PREFIX --install-lib=$LIB_DIR
++$PYTHON $SETUP_PY install --root=$PREFIX --install-lib=$LIB_DIR --install-scripts=$BIN_DIR
+diff --git a/bindings/python/setup.py.cmake_template b/bindings/python/setup.py.cmake_template
+index 634be74a04..28df2c2dba 100644
+--- a/bindings/python/setup.py.cmake_template
++++ b/bindings/python/setup.py.cmake_template
+@@ -66,4 +66,9 @@ setup(
+         "Topic :: Software Development",
+         "Topic :: System :: Distributed Computing",
+     ],
++    entry_points={
++        "console_scripts": [
++            "htcondor = htcondor_cli.cli:main",
++        ],
++    },
+ )
+-- 
+2.47.3
+

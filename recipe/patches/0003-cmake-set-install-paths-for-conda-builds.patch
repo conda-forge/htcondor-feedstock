@@ -1,14 +1,14 @@
-From 10a0ab74a47e0308e862b5ba2354754f390a00ca Mon Sep 17 00:00:00 2001
+From fcde7efbc16590e42b52947357f9cfefa8e382a0 Mon Sep 17 00:00:00 2001
 From: Duncan Macleod <duncan.macleod@ligo.org>
 Date: Fri, 14 Jan 2022 11:35:24 +0000
-Subject: [PATCH 03/12] cmake: set install paths for conda builds
+Subject: [PATCH 03/13] cmake: set install paths for conda builds
 
 ---
  build/cmake/CondorPackageConfig.cmake | 12 ++++++------
  1 file changed, 6 insertions(+), 6 deletions(-)
 
 diff --git a/build/cmake/CondorPackageConfig.cmake b/build/cmake/CondorPackageConfig.cmake
-index 97b1740c17..0e3c90205f 100644
+index 353f8ca161..cff45a8be4 100644
 --- a/build/cmake/CondorPackageConfig.cmake
 +++ b/build/cmake/CondorPackageConfig.cmake
 @@ -125,7 +125,7 @@ set( C_BIN			bin)
@@ -48,5 +48,5 @@ index 97b1740c17..0e3c90205f 100644
  set( C_LOCAL_DIR	var/lib/condor )
  set( C_LOG_DIR		var/log/condor )
 -- 
-2.43.0
+2.47.3
 

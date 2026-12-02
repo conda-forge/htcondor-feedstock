@@ -1,19 +1,19 @@
-From cb19518bba51f33f0d10cc4c4ed965b3fa697204 Mon Sep 17 00:00:00 2001
+From c2e1ca79bf3770ac3b1f61e18ac7914f6be9fbd2 Mon Sep 17 00:00:00 2001
 From: "duncan.macleod" <duncan.macleod@ligo.org>
 Date: Fri, 15 Jul 2022 18:19:10 +0100
-Subject: [PATCH 01/12] cmake: don't build daemons
+Subject: [PATCH 01/13] cmake: don't build daemons
 
 we don't need them for conda environments
 ---
- src/CMakeLists.txt                  | 16 ----------------
+ src/CMakeLists.txt                  | 17 -----------------
  src/condor_procd/CMakeLists.txt     | 12 ------------
  src/condor_schedd.V6/CMakeLists.txt |  3 ---
  src/condor_scripts/CMakeLists.txt   |  3 ---
  src/condor_tools/CMakeLists.txt     | 10 ----------
- 5 files changed, 44 deletions(-)
+ 5 files changed, 45 deletions(-)
 
 diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
-index 722f891751..482aa8ea21 100644
+index 57f7c522b1..98794a6bdf 100644
 --- a/src/CMakeLists.txt
 +++ b/src/CMakeLists.txt
 @@ -18,32 +18,22 @@
@@ -60,7 +60,7 @@ index 722f891751..482aa8ea21 100644
  add_subdirectory(condor_status.V6)
  add_subdirectory(condor_submit.V6)
  add_subdirectory(condor_sysapi)
-@@ -66,12 +53,9 @@ add_subdirectory(condor_tools)
+@@ -66,14 +53,10 @@ add_subdirectory(condor_tools)
  add_subdirectory(condor_unit_tests)
  add_subdirectory(condor_userlog)
  add_subdirectory(condor_utils)
@@ -71,16 +71,18 @@ index 722f891751..482aa8ea21 100644
  add_subdirectory(gangliad)
 -add_subdirectory(gce_gahp)
  add_subdirectory(gpu)
- add_subdirectory(placementd)
+-add_subdirectory(placementd)
  add_subdirectory(python-bindings)
+ add_subdirectory(rvgahp)
+ 
 diff --git a/src/condor_procd/CMakeLists.txt b/src/condor_procd/CMakeLists.txt
-index b9de112230..dd49ba2fd2 100644
+index dc3658feab..d6a7d57dff 100644
 --- a/src/condor_procd/CMakeLists.txt
 +++ b/src/condor_procd/CMakeLists.txt
 @@ -67,17 +67,5 @@ set( ProcdUtilsSrcs "${SAFE_OPEN_SRC};../condor_utils/condor_pidenvid.cpp;../con
  if (WINDOWS)
  	set( ProcdUtilsSrcs "${ProcdUtilsSrcs};../condor_utils/process_control.WINDOWS.cpp;../condor_utils/ntsysinfo.WINDOWS.cpp" )
- endif(WINDOWS)
+ endif()
 -condor_static_lib( procdutils "${ProcdUtilsSrcs}" )
 -condor_daemon(EXE condor_procd SOURCES "${ProcdElements};${ProcClientElements}" LIBRARIES "procdutils;${PROCD_WIN_LINK_LIBS};${LIBCGROUP_FOUND}" INSTALL "${C_SBIN}")
 -
@@ -88,18 +90,18 @@ index b9de112230..dd49ba2fd2 100644
 -	condor_exe( procd_ctl "procd_ctl.cpp;${ProcClientElements};${SAFE_OPEN_SRC};../condor_utils/condor_pidenvid.cpp;dprintf_lite.cpp" ${C_SBIN} "procdutils" OFF)
 -
 -	condor_exe( gidd_alloc "gidd_alloc.cpp" ${C_SBIN} "" OFF)
--endif(LINUX)
+-endif()
 -
 -if (WINDOWS)
 -	condor_exe( procd_ctl "procd_ctl.cpp;${ProcClientElements};${SAFE_OPEN_SRC};../condor_utils/condor_pidenvid.cpp" ${C_SBIN} "procdutils;condor_utils" OFF)
--endif(WINDOWS)
+-endif()
  
  set( PROCD_CLIENT_UTIL_SRCS "${ProcClientElements}" PARENT_SCOPE )
 diff --git a/src/condor_schedd.V6/CMakeLists.txt b/src/condor_schedd.V6/CMakeLists.txt
-index 3086294fe9..821c568cc3 100644
+index 9f6c01802b..096ae6000c 100644
 --- a/src/condor_schedd.V6/CMakeLists.txt
 +++ b/src/condor_schedd.V6/CMakeLists.txt
-@@ -51,7 +51,4 @@ schedd_stats.cpp
+@@ -52,7 +52,4 @@ schedd_stats.cpp
  transfer_queue.cpp
  )
  
@@ -108,7 +110,7 @@ index 3086294fe9..821c568cc3 100644
 -
  set( QMGMT_UTIL_SRCS "${qmgmtElements};${CMAKE_CURRENT_SOURCE_DIR}/qmgmt_common.cpp" PARENT_SCOPE )
 diff --git a/src/condor_scripts/CMakeLists.txt b/src/condor_scripts/CMakeLists.txt
-index 4f28225c72..7c93d7083c 100644
+index 8ce7d95a10..cef75dc4eb 100644
 --- a/src/condor_scripts/CMakeLists.txt
 +++ b/src/condor_scripts/CMakeLists.txt
 @@ -41,7 +41,6 @@ if (NOT WINDOWS)
@@ -125,11 +127,11 @@ index 4f28225c72..7c93d7083c 100644
          install ( FILES common-cloud-attributes-aws.py DESTINATION ${C_LIBEXEC} PERMISSIONS ${CONDOR_SCRIPT_PERMS} )
 -        install ( FILES condor_aklog condor_credmon_krb DESTINATION ${C_SBIN} PERMISSIONS ${CONDOR_SCRIPT_PERMS} )
 -        install ( FILES condor_docker_pat_producer DESTINATION ${C_SBIN} PERMISSIONS ${CONDOR_SCRIPT_PERMS} )
-     endif(LINUX)
+         install ( CODE "EXECUTE_PROCESS(COMMAND \"${CMAKE_COMMAND}\" -E create_symlink ../../bin/pelican \$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/${C_LIBEXEC}/pelican_plugin)" )
+     endif()
  
-     install ( FILES condor_qsub DESTINATION ${C_BIN} PERMISSIONS ${CONDOR_SCRIPT_PERMS} )
 diff --git a/src/condor_tools/CMakeLists.txt b/src/condor_tools/CMakeLists.txt
-index e01432c49c..763e90b273 100644
+index ea26e7aa33..b27a63ad57 100644
 --- a/src/condor_tools/CMakeLists.txt
 +++ b/src/condor_tools/CMakeLists.txt
 @@ -20,13 +20,8 @@ condor_exe(condor_manifest "manifest.cpp" ${C_BIN} "${CONDOR_TOOL_LIBS}" OFF)
@@ -159,5 +161,5 @@ index e01432c49c..763e90b273 100644
  # condor_stats was broken for years and no one notice.  Remove after HTCondor 25.
  #condor_exe(condor_stats "stats.cpp" ${C_BIN} "${CONDOR_TOOL_LIBS}" OFF)
 -- 
-2.43.0
+2.47.3
 

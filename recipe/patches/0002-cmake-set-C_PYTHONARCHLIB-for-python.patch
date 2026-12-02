@@ -1,17 +1,17 @@
-From 54a3617b0f19d82605a95d7de421b4005b77be03 Mon Sep 17 00:00:00 2001
+From 389707ef4ebbb303e901937123eb8ed76d7bcbd8 Mon Sep 17 00:00:00 2001
 From: Duncan Macleod <duncan.macleod@ligo.org>
 Date: Fri, 14 Jan 2022 11:34:36 +0000
-Subject: [PATCH 02/12] cmake: set C_PYTHONARCHLIB for python
+Subject: [PATCH 02/13] cmake: set C_PYTHONARCHLIB for python
 
 ---
  build/cmake/CondorConfigure.cmake | 5 +++++
  1 file changed, 5 insertions(+)
 
 diff --git a/build/cmake/CondorConfigure.cmake b/build/cmake/CondorConfigure.cmake
-index 3b55f46e48..e6557a98fc 100644
+index 5716cc47a7..24f744fe2e 100644
 --- a/build/cmake/CondorConfigure.cmake
 +++ b/build/cmake/CondorConfigure.cmake
-@@ -150,6 +150,11 @@ if(NOT WINDOWS)
+@@ -146,6 +146,11 @@ if(NOT WINDOWS)
  
  		set(PYTHON3_LIBRARIES "${PYTHON3_LIB}")
  
@@ -24,5 +24,5 @@ index 3b55f46e48..e6557a98fc 100644
  		set(PYTHON3LIBS_VERSION_STRING "${PYTHON3_VERSION_STRING}")
  		set(PYTHON3_MODULE_SUFFIX "${PYTHON3_MODULE_EXTENSION}")
 -- 
-2.43.0
+2.47.3
 

@@ -1,0 +1,404 @@
+schema_version: 1
+
+context:
+  version: "26.1.0"
+  major_version: ${{ version | split('.') | first }}
+
+recipe:
+  name: htcondor
+  version: "${{ version }}"
+
+source:
+  url: https://htcss-downloads.chtc.wisc.edu/tarball/${{ major_version }}.x/${{ version }}/release/condor-${{ version }}-src.tar.gz
+  sha256: 477b7f7a5538a3b6a3dd66b965978781ad90f4aeb34cc0a1adfceca457c314e4
+  patches:
+    # to update the patches for a new release:
+    #
+    #     # checkout the new source release tag
+    #     cd /path/to/git/htcondor
+    #     git fetch
+    #     git checkout <release-tag>
+    #     # apply the patches on top of the release tag
+    #     git am --3way /path/to/git/htcondor-feedstock/recipe/patches/*.patch
+    #     <resolve-any-conflicts>
+    #     # render new patch files
+    #     git format-patch <release-tag>
+    #     # copy them back to the feedstock
+    #     cd /path/to/git/htcondor-feedstock
+    #     git rm recipe/patches/*.patch
+    #     cp /path/to/git/htcondor/*.patch recipe/patches/
+    #     git add recipe/patches/*.patch
+    #     <update-this-file-as-required>
+
+    # don't build daemons
+    - patches/0001-cmake-don-t-build-daemons.patch
+    # set C_PYTHONARCHLIB for python
+    - patches/0002-cmake-set-C_PYTHONARCHLIB-for-python.patch
+    # set install paths
+    - patches/0003-cmake-set-install-paths-for-conda-builds.patch
+    # set section 7 for classads manpage
+    - patches/0004-man-set-section-7-for-classads-man-page.patch
+    # don't rebuild libcondor_utils and libclassad for python bindings
+    - patches/0005-python-link-against-libcondor_utils-as-external.patch
+    # use conda openssl libraries
+    - patches/0006-osx-use-pre-installed-openssl-libraries.patch
+    # don't rewrite libs on macos
+    - patches/0007-osx-don-t-run-macosx_rewrite_libs.patch
+    # revert htcondor/htcondor@3be7e2f
+    - patches/0008-Revert-HTCONDOR-1768-IOMasterPort-is-now-known-as-IO.patch
+    # fix issue cross-compiling python bindings
+    - patches/0009-python-fix-cross-compiling-configuration.patch
+    # revert htcondor/htcondor@90b5a42
+    - patches/0010-Revert-HTCONDOR-1146-force-mac-build-to-always-use-u.patch
+    # rename exception globals out of CPython's reserved Py namespace (keeps abi3audit happy)
+    # see https://opensciencegrid.atlassian.net/browse/HTCONDOR-4123
+    - patches/0011-python-don-t-use-the-reserved-Py-prefix-for-exceptio.patch
+    # respect CMAKE_BUILD_TYPE given on command line
+    - patches/0012-build-respect-CMAKE_BUILD_TYPE-set-on-command-line.patch
+    # declare bin/htcondor as a Python console script
+    - patches/0013-python-declare-htcondor-CLI-as-an-entry-point.patch
+
+build:
+  number: 0
+  skip: win
+
+outputs:
+  - staging:
+      name: htcondor-build
+    build:
+      script: build
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+        - cmake >=3.20
+        - make
+        # constrained so rattler-build doesn't treat perl as a variant
+        # (adding a 'pl5321' prefix to the build string of every output)
+        - perl >=5
+        - pkg-config
+        - sphinx
+      host:
+        - krb5
+        - libcurl
+        - libsqlite
+        - openldap
+        - openssl
+        - pcre2
+        - scitokens-cpp
+        - if: linux
+          then:
+            - libgomp
+            - libuuid
+            - munge
+        - if: osx
+          then: llvm-openmp
+
+  - package:
+      name: htcondor-classads
+    inherit:
+      from: htcondor-build
+      run_exports: false
+    build:
+      files:
+        - bin/classad*
+        - include/classad/**
+        - lib/libclassad*
+        - share/man/man*/classad*
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      host:
+        - pcre2
+      run:
+        - pcre2
+      run_exports:
+        - ${{ pin_subpackage('htcondor-classads', upper_bound='x.x') }}
+    tests:
+      - script:
+          - classad_version
+    about:
+      summary: HTCondor's classified advertisement language
+      description: |
+        Classified Advertisements (classads) are the lingua franca of
+        HTCondor. They are used for describing jobs, workstations, and other
+        resources. They are exchanged by HTCondor processes to schedule
+        jobs. They are logged to files for statistical and debugging
+        purposes. They are used to enquire about current state of the system.
+
+        A classad is a mapping from attribute names to expressions. In the
+        simplest cases, the expressions are simple constants (integer,
+        floating point, or string). A classad is thus a form of property
+        list. Attribute expressions can also be more complicated. There is a
+        protocol for evaluating an attribute expression of a classad vis a vis
+        another ad. For example, the expression "other.size > 3" in one ad
+        evaluates to true if the other ad has an attribute named size and the
+        value of that attribute is (or evaluates to) an integer greater than
+        three. Two classads match if each ad has an attribute requirements
+        that evaluates to true in the context of the other ad. Classad
+        matching is used by the HTCondor central manager to determine the
+        compatibility of jobs and workstations where they may be run.
+
+  - package:
+      name: libcondor_utils
+    inherit:
+      from: htcondor-build
+      run_exports: false
+    build:
+      files:
+        - lib/libcondor_utils*
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      host:
+        - ${{ pin_subpackage('htcondor-classads', exact=True) }}
+        - krb5
+        - libsqlite
+        - openssl
+        - pcre2
+        - scitokens-cpp
+        - if: linux
+          then:
+            - libgomp
+            - libuuid
+            - munge
+        - if: osx
+          then: llvm-openmp
+      run:
+        - ${{ pin_subpackage('htcondor-classads', exact=True) }}
+        - krb5
+        - libsqlite
+        - openssl
+        - pcre2
+        - scitokens-cpp
+        - if: linux
+          then: munge
+      run_exports:
+        - ${{ pin_subpackage('libcondor_utils', upper_bound='x.x.x') }}
+    tests:
+      - package_contents:
+          lib:
+            - condor_utils_${{ version | replace('.', '_') }}
+    about:
+      summary: HTCondor utilities library
+      description: Just the HTCondor libcondor_utils shared object library.
+
+  - package:
+      name: htcondor-utils
+    inherit:
+      from: htcondor-build
+      run_exports: false
+    build:
+      files:
+        - bin/*
+        - etc/bash_completion.d/condor
+        - etc/condor/**
+        - etc/init.d/condor*
+        - etc/examples/condor
+        - etc/examples/condor/**
+        - etc/conda/*activate.d/*_condor.sh
+        - include/chirp_client.h
+        - include/condor_event.h
+        - include/file_lock.h
+        - include/read_user_log.h
+        - lib/Condor*.class
+        - lib/*.jar
+        - lib/libcondorapi*
+        - lib/libchirp*
+        - lib/libgetpwnam*
+        - libexec/condor/**
+        - share/man/man1/condor*.1
+    requirements:
+      build:
+        - ${{ compiler('c') }}
+        - ${{ stdlib('c') }}
+        - ${{ compiler('cxx') }}
+      host:
+        - ${{ pin_subpackage('htcondor-classads', exact=True) }}
+        - ${{ pin_subpackage('libcondor_utils', exact=True) }}
+        - libcurl
+        - libsqlite
+        - openssl
+        - scitokens-cpp
+        - if: linux
+          then: libuuid
+      run:
+        - ${{ pin_subpackage('htcondor-classads', exact=True) }}
+        - ${{ pin_subpackage('libcondor_utils', exact=True) }}
+        - libcurl
+        - openssl
+        - if: linux
+          then: libuuid
+    tests:
+      - script:
+          # check executables
+          - condor_q --help
+          - condor_qedit --help
+          - condor_status --help
+          - condor_submit --help
+          - condor_submit_dag --help
+          # check that the local config is used by default
+          - test $(condor_config_val DAGMAN_CONDOR_SUBMIT_EXE) == "${PREFIX}/bin/condor_submit"
+    about:
+      summary: "HTCondor: High Throughput Computing"
+      description: |
+        HTCondor is a workload management system for high-throughput and
+        high-performance jobs. Like other full-featured batch systems, HTCondor
+        provides a job queuing mechanism, scheduling policy, priority scheme,
+        resource monitoring, and resource management. Users submit their
+        serial or parallel jobs to HTCondor, HTCondor places them into a queue,
+        chooses when and where to run the jobs based upon a policy, carefully
+        monitors their progress, and ultimately informs the user upon
+        completion.
+
+  - package:
+      name: python-htcondor
+    build:
+      script: build-python
+      skip:
+        - is_abi3 and not is_python_min
+      python:
+        entry_points:
+          - "htcondor = htcondor_cli.cli:main"
+        version_independent: ${{ is_abi3 }}
+    requirements:
+      build:
+        - ${{ compiler('cxx') }}
+        - ${{ stdlib('c') }}
+        - cmake >=3.20
+        - make
+        - pkg-config
+        # extras for cross-compilation
+        - if: build_platform != target_platform
+          then:
+            - cross-python_${{ target_platform }}
+            - python
+      host:
+        - ${{ pin_subpackage('libcondor_utils', exact=True) }}
+        - ${{ pin_subpackage('htcondor-classads', exact=True) }}
+        - pcre2
+        - python
+        - setuptools
+        - if: is_abi3
+          then: python-abi3
+        - if: linux
+          then:
+            - libuuid
+            - munge
+      run:
+        - ${{ pin_subpackage('libcondor_utils', exact=True) }}
+        - ${{ pin_subpackage('htcondor-classads', exact=True) }}
+        - python
+      ignore_run_exports:
+        by_name:
+          - if: linux
+            then: libuuid
+          - pcre2
+          - python
+    tests:
+      - python:
+          imports:
+            - classad2
+            - htcondor2
+            - htcondor2.dags
+            - htcondor2.htchirp
+            - htcondor2.personal
+          pip_check: true
+          # test against the oldest and newest supported Python
+          python_version:
+            - if: is_abi3
+              then: ${{ python_min }}.*
+            - "*"
+      - if: is_abi3
+        then:
+          requirements:
+            run:
+              - abi3audit
+          script:
+            - abi3audit ${SP_DIR}/classad2/classad2_impl.abi3.so ${SP_DIR}/htcondor2/htcondor2_impl.abi3.so -s -v --assume-minimum-abi3 ${{ python_min }}
+      - files:
+          source:
+            - src/condor_tests/conftest.py
+            - src/condor_tests/ornithology/
+            - src/condor_tests/test_htcondor_dags/
+            - src/condor_tests/test_python_bindings_classad.py
+        requirements:
+          run:
+            - htcondor-utils
+            - pip
+            - pytest
+            - pytest-httpserver
+        script:
+          # check metadata
+          - python -m pip show htcondor
+          # run tests
+          - python -m pytest src/condor_tests/
+    about:
+      summary: Python bindings for HTCondor
+      description: |
+        The HTCondor Python bindings aim to expose a high-quality,
+        Pythonic interface to the HTCondor client libraries. They utilize
+        the same C++ libraries as HTCondor itself, meaning they have
+        nearly the same behavior as the command line tools.
+
+  - package:
+      name: htcondor
+    build:
+      skip:
+        # pins python-htcondor exactly, so follows its (abi3) build matrix
+        - is_abi3 and not is_python_min
+      python:
+        version_independent: ${{ is_abi3 }}
+    requirements:
+      host:
+        - python
+      run:
+        - python
+        - ${{ pin_subpackage('htcondor-classads', exact=True) }}
+        - ${{ pin_subpackage('htcondor-utils', exact=True) }}
+        - ${{ pin_subpackage('libcondor_utils', exact=True) }}
+        - ${{ pin_subpackage('python-htcondor', exact=True) }}
+    tests:
+      - python:
+          imports:
+            - classad2
+            - htcondor2
+            - htcondor_cli
+          pip_check: false
+          # test against the oldest and newest supported Python
+          python_version:
+            - if: is_abi3
+              then: ${{ python_min }}.*
+            - "*"
+      - script:
+          - condor_q --version
+          - htcondor --help
+
+about:
+  homepage: https://htcondor.org/
+  documentation: https://htcondor.readthedocs.io/
+  repository: https://github.com/htcondor/htcondor
+  license: Apache-2.0
+  license_file: LICENSE
+  summary: "HTCondor: High Throughput Computing"
+  description: |
+    HTCondor is a workload management system for high-throughput and
+    high-performance jobs. Like other full-featured batch systems, HTCondor
+    provides a job queuing mechanism, scheduling policy, priority scheme,
+    resource monitoring, and resource management. Users submit their
+    serial or parallel jobs to HTCondor, HTCondor places them into a queue,
+    chooses when and where to run the jobs based upon a policy, carefully
+    monitors their progress, and ultimately informs the user upon
+    completion.
+
+extra:
+  feedstock-name: htcondor
+  recipe-maintainers:
+    - duncanmmacleod
+    - jasoncpatton
+    - timtheisen

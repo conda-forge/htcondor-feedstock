@@ -1,0 +1,25 @@
+From 816357a7591a61ab737bd261d05480c8f8aae629 Mon Sep 17 00:00:00 2001
+From: Duncan Macleod <macleoddm@cardiff.ac.uk>
+Date: Tue, 1 Dec 2026 16:34:37 +0000
+Subject: [PATCH 12/13] build: respect CMAKE_BUILD_TYPE set on command-line
+
+---
+ build/cmake/CondorConfigure.cmake | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/build/cmake/CondorConfigure.cmake b/build/cmake/CondorConfigure.cmake
+index b4abbb6990..a1b8ac7349 100644
+--- a/build/cmake/CondorConfigure.cmake
++++ b/build/cmake/CondorConfigure.cmake
+@@ -322,7 +322,7 @@ if( NOT WINDOWS)
+ 
+ 	if (_DEBUG)
+ 	  set( CMAKE_BUILD_TYPE Debug )
+-	else()
++	elseif( NOT DEFINED CMAKE_BUILD_TYPE )
+ 	  set (CMAKE_CXX_FLAGS_RELWITHDEBINFO "-O2 -g3 -DNDEBUG")
+ 	  set (CMAKE_C_FLAGS_RELWITHDEBINFO "-O2 -g3 -DNDEBUG")
+ 	  set( CMAKE_BUILD_TYPE RelWithDebInfo ) # = -O2 -g (package may strip the info)
+-- 
+2.47.3
+

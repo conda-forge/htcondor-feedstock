@@ -1,7 +1,7 @@
-From 8b560b070fd96811e70af1952a33e034283fe567 Mon Sep 17 00:00:00 2001
+From c3f2eba38263b9984ffbf24beb4c6a0533cb3437 Mon Sep 17 00:00:00 2001
 From: Duncan Macleod <duncan.macleod@ligo.org>
 Date: Fri, 14 Jan 2022 11:46:13 +0000
-Subject: [PATCH 08/12] osx: don't run macosx_rewrite_libs
+Subject: [PATCH 07/13] osx: don't run macosx_rewrite_libs
 
 conda-build handles this for us
 ---
@@ -11,10 +11,10 @@ conda-build handles this for us
  3 files changed, 4 insertions(+), 2 deletions(-)
 
 diff --git a/bindings/python/CMakeLists.txt b/bindings/python/CMakeLists.txt
-index 92d3ad93f6..c1a4a57e68 100644
+index 4af67117d9..cbe7de428d 100644
 --- a/bindings/python/CMakeLists.txt
 +++ b/bindings/python/CMakeLists.txt
-@@ -230,7 +230,7 @@ if (WITH_PYTHON_BINDINGS OR WITH_PYTHON_BINDINGS_V2 OR WITH_PYTHON_BINDINGS_V3)
+@@ -231,7 +231,7 @@ if (WITH_PYTHON_BINDINGS OR WITH_PYTHON_BINDINGS_V2 OR WITH_PYTHON_BINDINGS_V3)
                      message( FATAL_ERROR \"\${_err}\" )
                  endif()
          ")
@@ -24,10 +24,10 @@ index 92d3ad93f6..c1a4a57e68 100644
              install( CODE "execute_process(COMMAND ${CMAKE_SOURCE_DIR}/src/condor_scripts/macosx_rewrite_libs \$ENV{DESTDIR}/${CMAKE_INSTALL_PREFIX}/${C_PYTHON3ARCHLIB}/classad2/classad2_impl${MVI_SUFFIX})" )
              install( CODE "execute_process(COMMAND ${CMAKE_SOURCE_DIR}/src/condor_scripts/macosx_rewrite_libs \$ENV{DESTDIR}/${CMAKE_INSTALL_PREFIX}/${C_PYTHON3ARCHLIB}/htcondor2/htcondor2_impl${MVI_SUFFIX})" )
 diff --git a/src/classad/CMakeLists.txt b/src/classad/CMakeLists.txt
-index d937bbf44d..135510d84c 100644
+index 7d854c0b68..9e6c8bdc74 100644
 --- a/src/classad/CMakeLists.txt
 +++ b/src/classad/CMakeLists.txt
-@@ -193,7 +193,7 @@ if (UNIX)
+@@ -186,7 +186,7 @@ if (UNIX)
    target_link_libraries( classad ${CMAKE_DL_LIBS})
    install( TARGETS classad DESTINATION ${C_LIB_PUBLIC} )
  endif()
@@ -37,10 +37,10 @@ index d937bbf44d..135510d84c 100644
    install( CODE "execute_process(COMMAND ${CMAKE_SOURCE_DIR}/src/condor_scripts/macosx_rewrite_libs \$ENV{DESTDIR}/${CMAKE_INSTALL_PREFIX}/${C_LIB_PUBLIC}/libclassad.${PACKAGE_VERSION}.dylib)" )
    target_link_libraries( classad pcre2-8)
 diff --git a/src/condor_utils/CMakeLists.txt b/src/condor_utils/CMakeLists.txt
-index 82811e88b1..8595a9f154 100644
+index 59d42515bc..d5bd8b0bac 100644
 --- a/src/condor_utils/CMakeLists.txt
 +++ b/src/condor_utils/CMakeLists.txt
-@@ -740,8 +740,10 @@ endif()
+@@ -728,8 +728,10 @@ endif()
  
  if ( APPLE )
  	target_link_libraries( condor_utils PUBLIC ${IOKIT_FOUND} ${COREFOUNDATION_FOUND} resolv )
@@ -52,5 +52,5 @@ index 82811e88b1..8595a9f154 100644
  
  ##################################################
 -- 
-2.43.0
+2.47.3
 
